@@ -41,6 +41,7 @@
   "dependencies": {
     "@dupin/dupin-knex": "^1.6.11",
     "@dupin/mongoose": "^0.6.2",
+    "@types/amqplib": "^0.10.1",
     "@types/cookie-parser": "^1.4.3",
     "@types/cors": "^2.8.13",
     "@types/dotenv": "^8.2.0",
@@ -48,6 +49,7 @@
     "@types/mongoose": "^5.11.97",
     "@types/morgan": "^1.9.4",
     "@types/uuid": "^9.0.1",
+    "amqplib": "^0.10.3",
     "cookie-parser": "^1.4.6",
     "cors": "^2.8.5",
     "dotenv": "^16.0.3",
