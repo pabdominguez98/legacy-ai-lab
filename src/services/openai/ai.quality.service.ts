@@ -5,8 +5,34 @@ export class AIQualityService extends AIConfigService {
   constructor() {
     super();
   }
+
+  public async welcomeQualityTest(data: any): Promise<boolean> {
+    const { condition, userQuestion, assistantResponse } = data;
+    console.log(condition);
+    const messagesToSend: ChatCompletionRequestMessage[] = [
+      {
+        role: 'system',
+        content:
+          'I will answer "true" if the next user assistant interaction is according to the next condition:' +
+          '\n' +
+          condition +
+          '\nOtherwise i will answer "false"',
+      },
+      {
+        role: 'assistant',
+        content: `User question: ${userQuestion}, then i answered: ${assistantResponse}. Is that really a greeting?`,
+      },
+    ];
+    const response: any = await this._openai.createChatCompletion({
+      model: `${this.OPEN_API_MODEL}`,
+      messages: messagesToSend,
+    });
+    const responseProcessed: string = response.data.choices[0].message.content;
+    return this.analyzeResponse(responseProcessed);
+  }
+
   public async qualityTest(data: any): Promise<boolean> {
-    const {condition, assistantResponse} = data;
+    const { condition, assistantResponse } = data;
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'assistant',

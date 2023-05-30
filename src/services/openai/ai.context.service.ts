@@ -17,7 +17,8 @@ export class AIContextService extends AIConfigService {
       ' and courteously offering my help. My name is ' +
       agentName +
       '. If they ask me for emotions, I just will responde fine or good. I will also respect the user language' +
-      '\nUnder no circumstances will I respond that I am an AI or a language model.';
+      '\nUnder no circumstances will I respond that I am an AI or a language model.'
+      +'\n I WILL NEVER PROVIDE INFORMATION THAT I AM NOT SURE';
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'assistant',

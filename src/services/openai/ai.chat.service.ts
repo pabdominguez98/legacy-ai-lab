@@ -1,18 +1,25 @@
 import { SessionDAO } from '../dao/session/session.dao';
+import {v4 as uuidv4} from 'uuid';
 import { Document } from 'mongoose';
 import { AICategoryService } from './ai.categories.service';
-import { IAISession, IMessage } from '@dupin/mongoose';
+import { AISessionStatus, IAICategory, IAISession, IMessage } from '@dupin/mongoose';
 import { IConversation } from '@dupin/dupin-knex';
-import { IContextResponses, IGeneratedResponse } from './ai.interfaces';
+import {
+  IContextResponses,
+  IDetermineCategoryResponse,
+  IGeneratedResponse,
+} from './ai.interfaces';
 import { MessageDAO } from '../dao/message/message.dao';
 import { IDataPaginator } from '../../common/types';
 import { AIContextService } from './ai.context.service';
 import { ConversationDAO } from '../dao/conversation/conversation.dao';
 import { AIQualityService } from './ai.quality.service';
+import { CategoryDAO } from '../dao/category/category.dao';
 
 export class AIChatService {
   private _sessionDAO: SessionDAO = new SessionDAO();
   private _messageDAO: MessageDAO = new MessageDAO();
+  private _categoryDAO: CategoryDAO = new CategoryDAO();
   private _aiContextService: AIContextService = new AIContextService();
   private _aiCategoryService: AICategoryService = new AICategoryService();
   private _conversationDAO: ConversationDAO = new ConversationDAO();
@@ -38,6 +45,7 @@ export class AIChatService {
     conversationUuid: string,
     companyUuid: string
   ): Promise<IGeneratedResponse> {
+    let isWelcomeQualityTest: boolean = true;
     const conversationData: IConversation | null =
       await this._conversationDAO.getByUuid(conversationUuid);
     if (
@@ -58,15 +66,28 @@ export class AIChatService {
         10
       );
     const lastMessage: Document<IMessage> | any = lastMessages.data[0];
-    const isWelcome: any = await this.genericRetryMethod(
+    const isWelcome: IContextResponses = await this.genericRetryMethod(
       {
         message: lastMessage.content,
       },
       this._aiCategoryService.determinateWelcome.bind(this._aiCategoryService),
-      10000,
+      15000,
       3
     );
     if (!!isWelcome) {
+      isWelcomeQualityTest = await this.genericRetryMethod(
+        {
+          condition: isWelcome.condition,
+          userQuestion: lastMessage.content,
+          assistantResponse: isWelcome.response.toString(),
+        },
+        this._aiQualityService.welcomeQualityTest.bind(this._aiQualityService),
+        15000,
+        3
+      );
+    }
+    console.log(isWelcomeQualityTest);
+    if (!!isWelcome && !!isWelcomeQualityTest) {
       let contextResponse: IContextResponses =
         await this.genericRetryMethod<IContextResponses>(
           {
@@ -75,7 +96,7 @@ export class AIChatService {
             message: lastMessage.content,
           },
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
-          10000,
+          15000,
           3
         );
       const qualityApproved: boolean = await this.genericRetryMethod<boolean>(
@@ -84,7 +105,7 @@ export class AIChatService {
           assistantResponse: contextResponse.response,
         },
         this._aiQualityService.qualityTest.bind(this._aiQualityService),
-        10000,
+        15000,
         3
       );
       if (!!!qualityApproved) {
@@ -95,7 +116,7 @@ export class AIChatService {
             message: lastMessage.content,
           },
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
-          10000,
+          15000,
           3
         );
       }
@@ -105,10 +126,35 @@ export class AIChatService {
         score: 10,
       };
     }
+    const listCategories: IDataPaginator<Document<IAICategory>> =
+      await this._categoryDAO.getCompanyCategories(companyUuid);
+    const categoryKeywords: string[] = listCategories.data.map(
+      (i: any) => i.keyword
+    );
+    const category: IDetermineCategoryResponse =
+      await this._aiCategoryService.determineCategory({
+        categories: categoryKeywords,
+        message: lastMessage.content,
+      });
+    if(!!!category.success){
+      return {
+        success: false,
+        data: 'sapent',
+        score: 0,
+      };
+    }
+    const findCategory: any = listCategories.data.find((i: any) => i.keyword === category.category);
+    const createSession: IAISession = {
+      sessionUuid: uuidv4(),
+      categoryUuid: findCategory.categoryUuid,
+      conversationUuid,
+      status: AISessionStatus.ACTIVE,
+    };
+    await this._sessionDAO.create(createSession);
     return {
-      success: true,
-      data: 'Sape',
-      score: 1,
+      success: false,
+      data: 'sapent',
+      score: 0,
     };
   }
 

@@ -1,10 +1,15 @@
 export interface IGeneratedResponse {
     success: boolean;
-    data: string;
+    data: string | boolean;
     score: number;
 }
 
 export interface IContextResponses {
     condition: string;
-    response: string;
+    response: string | boolean;
+}
+
+export interface IDetermineCategoryResponse {
+    success: boolean;
+    category: string | null;
 }
