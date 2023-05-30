@@ -160,12 +160,8 @@ export class AIChatService {
       conversationUuid,
       status: AISessionStatus.ACTIVE,
     };
-    await this._sessionDAO.create(createSession);
-    return {
-      success: false,
-      data: 'sapent',
-      score: 0,
-    };
+    const newSession: any = await this._sessionDAO.create(createSession);
+    return this.processResponseWithSession(newSession);
   }
 
   private async processResponseWithSession(
