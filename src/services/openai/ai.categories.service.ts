@@ -7,6 +7,30 @@ export class AICategoryService extends AIConfigService {
     super();
   }
 
+  public async getDataSetQuestions(data: any): Promise<string[] | boolean> {
+    const { availableQuestions, contextCuestion } = data;
+    let questions: string = '';
+    availableQuestions.forEach((i: any) => {
+      questions = `${questions},${i}`;
+    });
+    const messagesToSend: ChatCompletionRequestMessage[] = [
+      {
+        role: 'user',
+        content:
+          `Which one or more of the next possible questions: ${questions} matches with the next user question: ${contextCuestion}?. (Answer me with the exact questions like i sent)` +
+          `\nin case of no one answer me "False"`,
+      },
+    ];
+    const response: any = await this._openai.createChatCompletion({
+      model: `${this.OPEN_API_MODEL}`,
+      messages: messagesToSend,
+    });
+    return this.analyseResponseQuestion(
+      response.data.choices[0].message.content,
+      availableQuestions
+    );
+  }
+
   public async determinateWelcome(data: any): Promise<IContextResponses> {
     const { message } = data;
     const condition: string =
@@ -62,11 +86,32 @@ export class AICategoryService extends AIConfigService {
     return this.analyzeResponseCategory(responseProcessed, categories);
   }
 
+  private analyseResponseQuestion(
+    response: string,
+    questionArray: string[]
+  ): boolean | string[] {
+    const falseRegex = /\bfalse\b/i;
+    const allRegex = /\b(all|todas)\b/i;
+    if (falseRegex.test(response)) {
+      return false;
+    } else if (allRegex.test(response)) {
+      return questionArray;
+    } else {
+      let matchedQuestions: string[] = [];
+      for (let i = 0; i < questionArray.length; i++) {
+        let questionRegex = new RegExp('\\b' + questionArray[i] + '\\b', 'i');
+        if (questionRegex.test(response)) {
+          matchedQuestions.push(questionArray[i]);
+        }
+      }
+      return matchedQuestions;
+    }
+  }
+
   private analyzeResponseCategory(
     content: string,
     categories: string[]
   ): IDetermineCategoryResponse {
-    console.log(content);
     const hasFalse: boolean = /false/i.test(content);
     if (hasFalse) {
       return {

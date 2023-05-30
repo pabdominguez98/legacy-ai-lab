@@ -8,7 +8,6 @@ export class AIQualityService extends AIConfigService {
 
   public async responseQualityTest(data: any): Promise<boolean> {
     const { condition, userQuestion, assistantResponse } = data;
-    console.log(condition);
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'assistant',
@@ -33,7 +32,6 @@ export class AIQualityService extends AIConfigService {
 
   public async welcomeQualityTest(data: any): Promise<boolean> {
     const { condition, userQuestion, assistantResponse } = data;
-    console.log(condition);
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'system',

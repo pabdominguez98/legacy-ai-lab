@@ -8,24 +8,19 @@ export class AIContextService extends AIConfigService {
   }
 
   public async getResponse(data: any): Promise<IContextResponses> {
-    const { companyName, agentName, companyQA, userQA } = data;
+    const { companyName, agentName, userQA } = data;
     const condition: string =
-      'I WILL ANSWER "FALSE" IF I I HAVE NOT THE INFORMATION THAT THE USER IS ASKING ME!!' +
       '\nI am ' +
       agentName +
       ', I work for the company ' +
       companyName +
-      ' my work is to answer the question if i can find the answer iside the previous conversation.' +
-      '\nIf i determine that i can not still answering, i just will answer with the word "False".' +
-      '\nI need to remmember that i can not provide information outside the conversation historial. If there is dobuts, then i answer "False"' +
-      '\nI will respond "false" if I do not possess the information the user is asking for. Also, I will answer "false" if the user is lodging a complaint, making a claim, issuing a request, discussing payments, or asking to speak with an advisor'
+      ' my work is to answer the question if i can find the answer iside the previous conversation.';
 
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
-        role: 'assistant',
+        role: 'system',
         content: condition,
       },
-      ...companyQA,
       ...userQA,
     ];
     const response: any = await this._openai.createChatCompletion({

@@ -95,7 +95,6 @@ export class AIChatService {
         3
       );
     }
-    console.log(isWelcomeQualityTest);
     if (!!isWelcome && !!isWelcomeQualityTest) {
       let contextResponse: IContextResponses =
         await this.genericRetryMethod<IContextResponses>(
@@ -173,24 +172,42 @@ export class AIChatService {
     session: Document<IAISession> | IAISession | any
   ): Promise<IGeneratedResponse> {
     let assistantQAFactory: any = [];
+    let questionFactory: any = [];
+    let companyMetadataString: string = '';
+    const conversationData: IConversation | null =
+      await this._conversationDAO.getByUuid(session.conversationUuid);
+    if (
+      !!!conversationData ||
+      !!!conversationData.company?.aiAgentName ||
+      !!!conversationData.company?.name
+    ) {
+      return {
+        success: false,
+        data: 'null',
+        score: 0,
+      };
+    }
+    const companyName: string = conversationData.company?.name;
+    const agentName: string = conversationData.company?.aiAgentName;
     const getLastMessages: IDataPaginator<Document<IMessage>> =
       await this._messageDAO.getLastConversationMessages(
         session.conversationUuid,
         0,
         10
       );
-    const generateUserQAndAList: ChatCompletionRequestMessage[] | any =
+    let generateUserQAndAList: ChatCompletionRequestMessage[] | any =
       getLastMessages.data.reverse().map((i: any) => {
         const role: string = !!i.fromMe ? 'assistant' : 'user';
-        const content: string = !!!i.fromMe ? `${i.content}. (Answer me with the word "FALSE" if the first condition does not match)` : i.content;
+        const content: string = i.content;
         return {
           role,
           content,
         };
       });
+    const userQuestion: string =
+      generateUserQAndAList[generateUserQAndAList.length - 1].content;
     const getQAFromCategory: IDataPaginator<Document<IAIContext>> =
       await this._contextDAO.getQAByCategoryUuid(session.categoryUuid, 0, 10);
-
     getQAFromCategory.data.forEach((i: any) => {
       assistantQAFactory = [
         ...assistantQAFactory,
@@ -200,35 +217,79 @@ export class AIChatService {
         ],
       ];
     });
-    const contextResponse: IContextResponses =
-      await this._aiContextService.getResponse({
-        companyName: 'IAAC',
-        agentName: 'Wilson',
-        companyQA: assistantQAFactory,
-        userQA: generateUserQAndAList,
-      });
-    console.log(contextResponse);
-    const qualityTest: any = await this._aiQualityService.responseQualityTest({
-      condition: contextResponse.condition,
-      userQuestion:
-        generateUserQAndAList[generateUserQAndAList.length - 1].content,
-      assistantResponse: contextResponse.response,
+    getQAFromCategory.data.forEach((i: any) => {
+      questionFactory = [...questionFactory, ...[i.question]];
     });
-    console.log(qualityTest);
-    if (!!!qualityTest) {
+
+    let tempResponse: any = await this.genericRetryMethod<boolean | string[]>(
+      {
+        availableQuestions: questionFactory,
+        contextCuestion: userQuestion,
+      },
+      this._aiCategoryService.getDataSetQuestions.bind(this._aiCategoryService),
+      15000,
+      3
+    );
+    if (Array.isArray(tempResponse) && tempResponse.length === 0) {
+      tempResponse = await this.genericRetryMethod<boolean | string[]>(
+        {
+          availableQuestions: questionFactory,
+          contextCuestion: userQuestion,
+        },
+        this._aiCategoryService.getDataSetQuestions.bind(
+          this._aiCategoryService
+        ),
+        15000,
+        3
+      );
+    }
+    if (Array.isArray(tempResponse) && tempResponse.length === 0) {
+      tempResponse = await this.genericRetryMethod<boolean | string[]>(
+        {
+          availableQuestions: questionFactory,
+          contextCuestion: userQuestion,
+        },
+        this._aiCategoryService.getDataSetQuestions.bind(
+          this._aiCategoryService
+        ),
+        15000,
+        3
+      );
+    }
+    if (!!!tempResponse) {
       return {
         success: false,
         data: 'sapent',
-        score: 12,
+        score: 0,
       };
     }
+    const getCompanyQuestionData: IAIContext[] =
+      await this._contextDAO.getCompanyQuestionData(
+        session.categoryUuid,
+        tempResponse
+      );
+    getCompanyQuestionData.forEach((i: any) => {
+      companyMetadataString = `${companyMetadataString}${i.answer}\n`;
+    });
+    const finalPrompt: string = `${companyMetadataString}Based on all these information answer the next question: ${userQuestion}. Respect the languaje and avoid writing more than necessary`;
+    generateUserQAndAList[generateUserQAndAList.length - 1].content =
+      finalPrompt;
+    const finalResponse = await this.genericRetryMethod<IContextResponses>(
+      {
+        companyName,
+        agentName,
+        userQA: generateUserQAndAList,
+      },
+      this._aiContextService.getResponse.bind(this._aiContextService),
+      15000,
+      3
+    );
     return {
-      success: true,
-      data: contextResponse.response,
+      success: false,
+      data: finalResponse.response,
       score: 10,
     };
   }
-
   private async genericRetryMethod<T>(
     data: any,
     methodToRetry: (data: any) => Promise<T>,
