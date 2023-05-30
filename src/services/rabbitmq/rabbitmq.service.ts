@@ -1,5 +1,3 @@
-// Ubicación del archivo: ./services/rabbitmq.ts
-
 import amqp from 'amqplib';
 
 export class RabbitMQService {
