@@ -1,0 +1,33 @@
+import { AIContextModel, IAIContext } from '@dupin/mongoose';
+import { Document } from 'mongoose';
+import { IDataPaginator } from '../../../common/types';
+
+export class ContextDAO {
+  constructor() {}
+  public async getQAByCategoryUuid(
+    categoryUuid: string,
+    page: number = 0,
+    limit: number = 0
+  ): Promise<IDataPaginator<Document<IAIContext>>> {
+    const offset: number = page * limit;
+    const data: Document<IAIContext>[] = await AIContextModel.find({
+      categoryUuid,
+    })
+      .skip(offset)
+      .limit(limit)
+      .lean();
+    const totalCount: number = await AIContextModel.countDocuments({
+      categoryUuid,
+    });
+    const totalPages: number = Math.floor(totalCount / limit);
+    return {
+      success: true,
+      data,
+      count: data.length,
+      page,
+      limit,
+      totalCount,
+      totalPages,
+    };
+  }
+}
