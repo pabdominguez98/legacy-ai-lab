@@ -2,9 +2,10 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import express, { Application } from 'express';
 import cookieParser from 'cookie-parser';
+dotenv.config();
+
 import { MongoConfiguration } from './services/mongoose/connect';
 import { errorMiddleware } from './middlewares/error.middleware';
-dotenv.config();
 
 import logger from 'morgan';
 import { IndexRouter } from './routes';

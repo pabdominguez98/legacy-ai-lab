@@ -12,7 +12,7 @@ export class MongoConfiguration {
 
     const options: ConnectOptions = {
       bufferCommands: false, // Disable buffering
-      serverSelectionTimeoutMS: 10000, // Set server selection timeout to 10 seconds
+      serverSelectionTimeoutMS: 10000, // Set server selection timeout to 10 seconds,
     };
 
     mongoose
