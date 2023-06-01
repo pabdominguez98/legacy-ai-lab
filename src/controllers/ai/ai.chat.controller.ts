@@ -25,7 +25,8 @@ export class AIChatController {
       const generateResponse: IGeneratedResponse =
         await this._aiChatService.generateResponse(
           inputDTO.conversationUuid,
-          inputDTO.companyUuid
+          inputDTO.companyUuid,
+          'currentWaiter'
         );
       res.status(200).json(generateResponse);
     } catch (err: any) {

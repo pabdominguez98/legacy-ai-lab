@@ -13,6 +13,16 @@ export class SessionDAO {
     }).lean();
   }
 
+  public async getAndUpdateSession(
+    conversationUuid: string,
+    categoryUuid: string
+  ): Promise<IAISession> {
+    return await AISessionModel.findOneAndUpdate(
+      { conversationUuid },
+      { $set: { categoryUuid } }
+    ).lean();
+  }
+
   public async update(
     sessionUuid: string,
     dataToUpdate: Partial<IAISession>

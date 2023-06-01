@@ -2,7 +2,7 @@ import mongoose, { ConnectOptions } from 'mongoose';
 import { getServiceEnvironment } from '../../common/utils/environment.resolver';
 
 export class MongoConfiguration {
-  public static connectDB() {
+  public static async connectDB() {
     const DB_URI: string | undefined = process.env.MONGO_URI;
     mongoose.set('strictQuery', true);
 
@@ -11,19 +11,14 @@ export class MongoConfiguration {
     }
 
     const options: ConnectOptions = {
-      bufferCommands: false, // Disable buffering
-      serverSelectionTimeoutMS: 10000, // Set server selection timeout to 10 seconds,
+      serverSelectionTimeoutMS: 10000,
     };
 
-    mongoose
-      .connect(DB_URI, options)
-      .then(async () => {
-        console.info(
-          `Mongodb cluster connected for ${getServiceEnvironment()}`
-        );
+    return new Promise((resolve) => {
+      mongoose.connect(DB_URI, options).then(() => {
+        console.info(`${getServiceEnvironment()} | Mongodb Connected`);
+        resolve(true);
       })
-      .catch((err) => {
-        throw new Error(err);
-      });
+    })
   }
 }

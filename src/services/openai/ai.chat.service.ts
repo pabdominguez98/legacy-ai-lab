@@ -1,9 +1,7 @@
 import { SessionDAO } from '../dao/session/session.dao';
-import { v4 as uuidv4 } from 'uuid';
 import { Document } from 'mongoose';
 import { AICategoryService } from './ai.categories.service';
 import {
-  AISessionStatus,
   IAICategory,
   IAIContext,
   IAISession,
@@ -37,11 +35,27 @@ export class AIChatService {
 
   public async generateResponse(
     conversationUuid: string,
-    companyUuid: string
+    companyUuid: string,
+    currentWaiter: string
   ): Promise<IGeneratedResponse> {
-    const actualSession: Document<IAISession> | null =
+    const actualSession: Document<IAISession> | null | any =
       await this._sessionDAO.getByConversationUuid(conversationUuid);
     if (!!!actualSession) {
+      return {
+        success: false,
+        data: 'null',
+        score: 0,
+      };
+    }
+    if (actualSession.currentWaiter !== currentWaiter) {
+      return {
+        success: false,
+        data: 'null',
+        score: 0,
+        currentWaiterError: true,
+      };
+    }
+    if (!!!actualSession.categoryUuid) {
       return await this.processResponseWithoutSession(
         conversationUuid,
         companyUuid
@@ -154,13 +168,10 @@ export class AIChatService {
     const findCategory: any = listCategories.data.find(
       (i: any) => i.keyword === category.category
     );
-    const createSession: IAISession = {
-      sessionUuid: uuidv4(),
-      categoryUuid: findCategory.categoryUuid,
+    const newSession: any = await this._sessionDAO.getAndUpdateSession(
       conversationUuid,
-      status: AISessionStatus.ACTIVE,
-    };
-    const newSession: any = await this._sessionDAO.create(createSession);
+      findCategory.categoryUuid
+    );
     return this.processResponseWithSession(newSession);
   }
 
@@ -281,7 +292,7 @@ export class AIChatService {
       3
     );
     return {
-      success: false,
+      success: true,
       data: finalResponse.response,
       score: 10,
     };

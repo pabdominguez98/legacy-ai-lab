@@ -1,21 +1,28 @@
 import amqp from 'amqplib';
+import { MessagesService } from '../messages/messages.service';
+import { IMessage } from '@dupin/mongoose';
 
 export class RabbitMQService {
   public channel!: amqp.Channel;
   private connection!: amqp.Connection;
-  private queue: string = process.env.RABBITMQ_QUEUE || 'default';
+  private queueOut: string = process.env.RABBITMQ_QUEUE_OUT || 'default';
+  private queueIn: string = process.env.RABBITMQ_QUEUE_IN || 'default';
   private url: string = this.generateRabbitMQUrl();
   private reconnectInterval: number =
     Number(process.env.RABBITMQ_RECONNECT_INTERVAL) || 5000;
+  private _messageService: MessagesService = new MessagesService();
 
-  constructor() {}
+  constructor() {
+    this.init().catch((error) => {
+      console.error('Failed to initialize RabbitMQ service: ', error);
+    });
+  }
 
   private generateRabbitMQUrl(): string {
     const host = process.env.RABBITMQ_HOST || 'localhost';
     const port = process.env.RABBITMQ_PORT || '5672';
     const username = process.env.RABBITMQ_USERNAME || 'guest';
     const password = process.env.RABBITMQ_PASSWORD || 'guest';
-
     return `amqp://${username}:${password}@${host}:${port}`;
   }
 
@@ -23,10 +30,13 @@ export class RabbitMQService {
     try {
       this.connection = await amqp.connect(this.url);
       this.channel = await this.connection.createChannel();
-      await this.channel.assertQueue(this.queue);
+      await this.channel.assertQueue(this.queueIn);
       this.consumeMessages((msg) => {
         if (msg !== null) {
-          console.log(msg.content.toString());
+          this._messageService.processIncomingMessage(
+            JSON.parse(msg.content.toString()),
+            this.sendMessage.bind(this)
+          );
           this.channel.ack(msg);
         }
       });
@@ -39,13 +49,14 @@ export class RabbitMQService {
     }
   }
 
-  public async sendMessage(message: string) {
-    return this.channel.sendToQueue(this.queue, Buffer.from(message));
+  public async sendMessage(message: IMessage) {
+    console.log("HOLA")
+    return this.channel.sendToQueue(this.queueOut, Buffer.from(JSON.stringify(message)));
   }
 
   public async consumeMessages(
     consumeCallback: (msg: amqp.ConsumeMessage | null) => void
   ) {
-    return this.channel.consume(this.queue, consumeCallback);
+    return this.channel.consume(this.queueIn, consumeCallback);
   }
 }
