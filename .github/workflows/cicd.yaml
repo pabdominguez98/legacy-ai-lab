@@ -44,7 +44,7 @@ jobs:
               docker stop ai-delta-dev
               docker rm ai-delta-dev
             fi
-            docker run --env-file /var/env/api-dev/.env -dp 3098:3098 --name ai-delta-dev $IMAGE
+            docker run --env-file /var/env/ai-dev/.env -dp 3098:3098 --name ai-delta-dev $IMAGE
             if [ -n "$(docker images --filter "dangling=true" -q --no-trunc)" ]; then
               docker rmi $(docker images --filter "dangling=true" -q --no-trunc)
             fi
