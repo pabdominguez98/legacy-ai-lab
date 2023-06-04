@@ -1,12 +1,7 @@
 import { SessionDAO } from '../dao/session/session.dao';
 import { Document } from 'mongoose';
 import { AICategoryService } from './ai.categories.service';
-import {
-  IAICategory,
-  IAIContext,
-  IAISession,
-  IMessage,
-} from '@dupin/mongoose';
+import { IAICategory, IAIContext, IAISession, IMessage } from '@dupin/mongoose';
 import { IConversation } from '@dupin/dupin-knex';
 import {
   IContextResponses,
@@ -17,21 +12,25 @@ import { MessageDAO } from '../dao/message/message.dao';
 import { IDataPaginator } from '../../common/types';
 import { AIContextService } from './ai.context.service';
 import { ConversationDAO } from '../dao/conversation/conversation.dao';
-import { AIQualityService } from './ai.quality.service';
-import { CategoryDAO } from '../dao/category/category.dao';
 import { ChatCompletionRequestMessage } from 'openai';
 import { ContextDAO } from '../dao/context/context.dao';
+import { CategoryDAO } from '../dao/category/category.dao';
+import { MessagesOutService } from '../messages/out.messages.service';
 
 export class AIChatService {
   private _sessionDAO: SessionDAO = new SessionDAO();
   private _messageDAO: MessageDAO = new MessageDAO();
-  private _categoryDAO: CategoryDAO = new CategoryDAO();
   private _contextDAO: ContextDAO = new ContextDAO();
+  private _categoryDAO: CategoryDAO = new CategoryDAO();
   private _aiContextService: AIContextService = new AIContextService();
   private _aiCategoryService: AICategoryService = new AICategoryService();
   private _conversationDAO: ConversationDAO = new ConversationDAO();
-  private _aiQualityService: AIQualityService = new AIQualityService();
-  constructor() {}
+  private _messageOutService: MessagesOutService = new MessagesOutService();
+  private CURRENT_WAITER_BLOCK: boolean;
+  constructor() {
+    this.CURRENT_WAITER_BLOCK =
+      process.env.CURRENT_WAITER_BLOCK == 'false' ? false : true;
+  }
 
   public async generateResponse(
     conversationUuid: string,
@@ -47,7 +46,10 @@ export class AIChatService {
         score: 0,
       };
     }
-    if (actualSession.currentWaiter !== currentWaiter) {
+    if (
+      actualSession.currentWaiter !== currentWaiter &&
+      this.CURRENT_WAITER_BLOCK
+    ) {
       return {
         success: false,
         data: 'null',
@@ -58,7 +60,8 @@ export class AIChatService {
     if (!!!actualSession.categoryUuid) {
       return await this.processResponseWithoutSession(
         conversationUuid,
-        companyUuid
+        companyUuid,
+        actualSession
       );
     }
     return await this.processResponseWithSession(actualSession);
@@ -66,9 +69,10 @@ export class AIChatService {
 
   private async processResponseWithoutSession(
     conversationUuid: string,
-    companyUuid: string
+    companyUuid: string,
+    session: IAISession
   ): Promise<IGeneratedResponse> {
-    let isWelcomeQualityTest: boolean = true;
+    let messagesOrdered: string = '';
     const conversationData: IConversation | null =
       await this._conversationDAO.getByUuid(conversationUuid);
     if (
@@ -83,96 +87,92 @@ export class AIChatService {
       };
     }
     const lastMessages: IDataPaginator<Document<IMessage>> =
-      await this._messageDAO.getLastConversationMessages(
+      await this._messageDAO.getLastCustomerConversationMessages(
         conversationUuid,
         0,
         10
       );
-    const lastMessage: Document<IMessage> | any = lastMessages.data[0];
-    const isWelcome: IContextResponses = await this.genericRetryMethod(
-      {
-        message: lastMessage.content,
-      },
-      this._aiCategoryService.determinateWelcome.bind(this._aiCategoryService),
-      15000,
-      3
-    );
-    if (!!isWelcome) {
-      isWelcomeQualityTest = await this.genericRetryMethod(
-        {
-          condition: isWelcome.condition,
-          userQuestion: lastMessage.content,
-          assistantResponse: isWelcome.response.toString(),
-        },
-        this._aiQualityService.welcomeQualityTest.bind(this._aiQualityService),
-        15000,
-        3
-      );
-    }
-    if (!!isWelcome && !!isWelcomeQualityTest) {
+    lastMessages.data.reverse().forEach((i: any) => {
+      messagesOrdered = `${messagesOrdered}\n${i.content}`;
+    });
+    console.log(messagesOrdered);
+    if (!!!session.isWelcomed) {
       let contextResponse: IContextResponses =
         await this.genericRetryMethod<IContextResponses>(
           {
             agentName: conversationData.company.aiAgentName,
             companyName: conversationData.company.name,
-            message: lastMessage.content,
+            message: messagesOrdered,
           },
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
           15000,
-          3
+          5
         );
-      const qualityApproved: boolean = await this.genericRetryMethod<boolean>(
-        {
-          condition: contextResponse.condition,
-          assistantResponse: contextResponse.response,
-        },
-        this._aiQualityService.qualityTest.bind(this._aiQualityService),
-        15000,
-        3
-      );
-      if (!!!qualityApproved) {
-        contextResponse = await this.genericRetryMethod<IContextResponses>(
+      console.log(contextResponse);
+      this._sessionDAO.update(session.sessionUuid, { isWelcomed: true });
+      let determinateWelcome: IContextResponses =
+        await this.genericRetryMethod<IContextResponses>(
           {
-            agentName: conversationData.company.aiAgentName,
-            companyName: conversationData.company.name,
-            message: lastMessage.content,
+            message: messagesOrdered,
           },
-          this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
+          this._aiCategoryService.determinateWelcome.bind(
+            this._aiCategoryService
+          ),
           15000,
-          3
+          5
         );
+      console.log('IS GREETING: ', determinateWelcome);
+      if (!!determinateWelcome.response) {
+        return {
+          success: true,
+          data: contextResponse.response,
+          score: 0,
+        };
       }
-      return {
-        success: true,
-        data: contextResponse.response,
-        score: 10,
-      };
+      console.info('Greeting and question');
+      this._messageOutService.processIncomingMessage(
+        { ...conversationData, currentWaiter: session.currentWaiter },
+        {
+          success: true,
+          data: contextResponse.response,
+          score: 10,
+          currentWaiterError: false,
+        }
+      );
     }
     const listCategories: IDataPaginator<Document<IAICategory>> =
       await this._categoryDAO.getCompanyCategories(companyUuid);
     const categoryKeywords: string[] = listCategories.data.map(
       (i: any) => i.keyword
     );
-    const category: IDetermineCategoryResponse =
-      await this._aiCategoryService.determineCategory({
-        categories: categoryKeywords,
-        message: lastMessage.content,
-      });
-    if (!!!category.success) {
+    console.log(categoryKeywords);
+    let category: IDetermineCategoryResponse =
+      await this.genericRetryMethod<IDetermineCategoryResponse>(
+        {
+          categories: categoryKeywords,
+          message: messagesOrdered,
+        },
+        this._aiCategoryService.determineCategory.bind(this._aiCategoryService),
+        15000,
+        5
+      );
+    if (!!!category.success || category.category === null) {
       return {
         success: false,
-        data: 'sapent',
+        data: 'No category found',
         score: 0,
       };
     }
     const findCategory: any = listCategories.data.find(
       (i: any) => i.keyword === category.category
     );
-    const newSession: any = await this._sessionDAO.getAndUpdateSession(
-      conversationUuid,
-      findCategory.categoryUuid
-    );
-    return this.processResponseWithSession(newSession);
+    await this._sessionDAO.update(session.sessionUuid, {
+      categoryUuid: findCategory.categoryUuid,
+    });
+    Object.assign(session, {
+      categoryUuid: findCategory.categoryUuid,
+    });
+    return await this.processResponseWithSession(session);
   }
 
   private async processResponseWithSession(
@@ -181,6 +181,14 @@ export class AIChatService {
     let assistantQAFactory: any = [];
     let questionFactory: any = [];
     let companyMetadataString: string = '';
+    let conversationDataSet: string = '';
+    if (!!!session.categoryUuid) {
+      return {
+        success: false,
+        data: 'Wrong category',
+        score: 0,
+      };
+    }
     const conversationData: IConversation | null =
       await this._conversationDAO.getByUuid(session.conversationUuid);
     if (
@@ -213,6 +221,10 @@ export class AIChatService {
       });
     const userQuestion: string =
       generateUserQAndAList[generateUserQAndAList.length - 1].content;
+    generateUserQAndAList.forEach((i: any) => {
+      conversationDataSet = `${conversationDataSet}${i.role}: ${i.content}\n`;
+    });
+    console.log(conversationDataSet);
     const getQAFromCategory: IDataPaginator<Document<IAIContext>> =
       await this._contextDAO.getQAByCategoryUuid(session.categoryUuid, 0, 10);
     getQAFromCategory.data.forEach((i: any) => {
@@ -227,7 +239,6 @@ export class AIChatService {
     getQAFromCategory.data.forEach((i: any) => {
       questionFactory = [...questionFactory, ...[i.question]];
     });
-
     let tempResponse: any = await this.genericRetryMethod<boolean | string[]>(
       {
         availableQuestions: questionFactory,
@@ -235,7 +246,7 @@ export class AIChatService {
       },
       this._aiCategoryService.getDataSetQuestions.bind(this._aiCategoryService),
       15000,
-      3
+      5
     );
     if (Array.isArray(tempResponse) && tempResponse.length === 0) {
       tempResponse = await this.genericRetryMethod<boolean | string[]>(
@@ -247,7 +258,7 @@ export class AIChatService {
           this._aiCategoryService
         ),
         15000,
-        3
+        5
       );
     }
     if (Array.isArray(tempResponse) && tempResponse.length === 0) {
@@ -260,43 +271,121 @@ export class AIChatService {
           this._aiCategoryService
         ),
         15000,
-        3
+        5
       );
-    }
-    if (!!!tempResponse) {
-      return {
-        success: false,
-        data: 'sapent',
-        score: 0,
-      };
     }
     const getCompanyQuestionData: IAIContext[] =
       await this._contextDAO.getCompanyQuestionData(
         session.categoryUuid,
         tempResponse
       );
+    console.log('getCompanyQuestionData');
+    console.log(getCompanyQuestionData);
+    const questionsMetaUuids: string[] = getCompanyQuestionData.map(
+      (i: any) => i.contextUuid
+    );
+    const findAndUpdateSessionMetaInfo: IAISession =
+      await this._sessionDAO.getAndUpdateMetaInfo(
+        session.sessionUuid,
+        questionsMetaUuids
+      );
+
+    const contextsUuids: string[] =
+      findAndUpdateSessionMetaInfo.metaInformation;
+
+    if (!!!tempResponse) {
+      if (session.metaInformation.length === 0) {
+        return {
+          success: false,
+          data: 'Non available',
+          score: 0,
+        };
+      }
+      const getMoreBasedMetadataAnswers: IAIContext[] =
+        await this._contextDAO.getCompanyQuestionDataMetaInfo(contextsUuids);
+      getMoreBasedMetadataAnswers.forEach((i: any) => {
+        companyMetadataString = `${companyMetadataString}${i.answer}\n`;
+      });
+      const pseudoPrompt: string =
+        `\n${companyMetadataString}Based on all these information and only with that information, answer the next thread shortly: ${conversationDataSet}.` +
+        `\nRespect the languaje and avoid writing more than necessary. If you feel that you can't answer the user messages, or you haven't enought information, answer me only with the word "False", only the word "False".`;
+      const finalResponse = await this.genericRetryMethod<IContextResponses>(
+        {
+          companyName,
+          agentName,
+          userQA: pseudoPrompt,
+        },
+        this._aiContextService.getResponseWoCat.bind(this._aiContextService),
+        15000,
+        5
+      );
+      const responseAnalysis: boolean = this._aiCategoryService.analyzeResponse(
+        finalResponse.response.toString()
+      );
+      console.log(finalResponse);
+      console.log('CAN BE SENT: ', responseAnalysis);
+      if (!!responseAnalysis) {
+        return {
+          success: true,
+          data: finalResponse.response,
+          score: 10,
+        };
+      }
+      return {
+        success: false,
+        data: 'Non available but with heritage',
+        score: 0,
+      };
+    }
+
+    if (Array.isArray(contextsUuids)) {
+      const getMoreBasedMetadataAnswers: IAIContext[] =
+        await this._contextDAO.getCompanyQuestionDataMetaInfo(contextsUuids);
+      getMoreBasedMetadataAnswers.forEach((i: any) => {
+        companyMetadataString = `${companyMetadataString}${i.answer}\n`;
+      });
+    }
+
     getCompanyQuestionData.forEach((i: any) => {
       companyMetadataString = `${companyMetadataString}${i.answer}\n`;
     });
-    const finalPrompt: string = `${companyMetadataString}Based on all these information answer the next question: ${userQuestion}. Respect the languaje and avoid writing more than necessary`;
+
+    const finalPrompt: string =
+      `\n${companyMetadataString}Based on all these information and only with that information, answer the next thread shortly: ${conversationDataSet}.` +
+      `\nRespect the languaje and avoid writing more than necessary. If you feel that you can't answer the user messages, or you haven't enought information, answer me only with the word "False", only the word "False".`;
+
     generateUserQAndAList[generateUserQAndAList.length - 1].content =
       finalPrompt;
+
     const finalResponse = await this.genericRetryMethod<IContextResponses>(
       {
         companyName,
         agentName,
-        userQA: generateUserQAndAList,
+        userQA: finalPrompt,
       },
-      this._aiContextService.getResponse.bind(this._aiContextService),
+      this._aiContextService.getResponseWoCat.bind(this._aiContextService),
       15000,
-      3
+      5
     );
+    const responseAnalysis: boolean = this._aiCategoryService.analyzeResponse(
+      finalResponse.response.toString()
+    );
+    console.log(finalResponse);
+    console.log('CAN BE SENT: ', responseAnalysis);
+    if (!!responseAnalysis) {
+      return {
+        success: true,
+        data: finalResponse.response,
+        score: 0,
+      };
+    }
     return {
-      success: true,
-      data: finalResponse.response,
-      score: 10,
+      success: false,
+      data: 'Could not process the request',
+      score: 0,
     };
   }
+
   private async genericRetryMethod<T>(
     data: any,
     methodToRetry: (data: any) => Promise<T>,

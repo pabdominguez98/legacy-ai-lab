@@ -17,7 +17,7 @@ export class AICategoryService extends AIConfigService {
       {
         role: 'user',
         content:
-          `Which one or more of the next possible questions: ${questions} matches with the next user question: ${contextCuestion}?. (Answer me with the exact questions like i sent)` +
+          `Which one or more of the next possible questions: ${questions} matches with the next user questions?: ${contextCuestion}?. (Answer me with the exact questions like i sent)` +
           `\nin case of no one answer me "False"`,
       },
     ];
@@ -37,12 +37,8 @@ export class AICategoryService extends AIConfigService {
       "If the user message is a Greeting i will Answer 'True', otherwise i will answer 'False'";
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
-        role: 'system',
-        content: condition,
-      },
-      {
         role: 'user',
-        content: message,
+        content: `Answer "True" if these message or messages only Greeting: "${message}", otherwise answer "False". If you see that the message ask for the person is answering, but no more different questions, answer "True" too`,
       },
     ];
     const response: any = await this._openai.createChatCompletion({
@@ -65,17 +61,14 @@ export class AICategoryService extends AIConfigService {
     categories.forEach((i: any) => {
       options = options + `${i}, `;
     });
+    console.log(message);
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
-        role: 'assistant',
-        content:
-          'I will determine if the user answer fit in some of these categories: ' +
-          options +
-          ',\nIf i consider that the answer is "No", i just will return "false"',
-      },
-      {
         role: 'user',
-        content: message,
+        content:
+          `Which of these categories: ${options} can fit with the next message or messages ${message}?. Answer exactly how the categories list are written in the example` +
+          `\nAnswer "False" if there are not matches. And answer "False" if you detect that one of the messages are a requirement besides simple information` +
+          `\nIf you can just return the category exactly writen as i sent. Better`,
       },
     ];
     const response: any = await this._openai.createChatCompletion({
@@ -136,9 +129,8 @@ export class AICategoryService extends AIConfigService {
     };
   }
 
-  private analyzeResponse(content: string): boolean {
-    const hasTrue: boolean = /true/i.test(content);
+  public analyzeResponse(content: string): boolean {
     const hasFalse: boolean = /false/i.test(content);
-    return hasTrue || !hasFalse;
+    return !hasFalse;
   }
 }

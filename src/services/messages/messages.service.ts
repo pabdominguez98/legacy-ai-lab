@@ -11,32 +11,41 @@ export class MessagesService {
     conversation: IConversationExtended,
     callback: any
   ): Promise<void> {
-    const { currentWaiter } = conversation;
-    if (!!!conversation.company?.companyUuid) {
-      return;
-    }
-    const response: IGeneratedResponse =
-      await this._aiChatService.generateResponse(
+    try {
+      const { currentWaiter } = conversation;
+      if (!!!conversation.company?.companyUuid) {
+        return;
+      }
+      const response: IGeneratedResponse =
+        await this._aiChatService.generateResponse(
+          conversation.conversationUuid,
+          conversation.company?.companyUuid,
+          currentWaiter
+        );
+      console.log(response);
+      if (!!response.currentWaiterError) {
+        return;
+      }
+      if (!!!response.success) {
+        callback({
+          ...response,
+          conversationUuid: conversation.conversationUuid,
+        });
+        return;
+      }
+      const messageToSend: IMessage | any = await this.messageFactory(
         conversation.conversationUuid,
-        conversation.company?.companyUuid,
-        currentWaiter
+        response
       );
-    console.log(response);
-    if (!!response.currentWaiterError) {
-      return;
-    }
-    if (!!!response.success) {
+      callback(messageToSend);
+    } catch (err: any) {
       callback({
-        ...response,
+        success: false,
+        data: null,
+        score: 0,
         conversationUuid: conversation.conversationUuid,
       });
-      return;
     }
-    const messageToSend: IMessage | any = await this.messageFactory(
-      conversation.conversationUuid,
-      response
-    );
-    callback(messageToSend);
   }
 
   private async messageFactory(

@@ -11,11 +11,20 @@ export class RabbitMQService {
   private reconnectInterval: number =
     Number(process.env.RABBITMQ_RECONNECT_INTERVAL) || 5000;
   private _messageService: MessagesService = new MessagesService();
+  private static instance: RabbitMQService | null = null;
+  private _initPromise: Promise<void> | null = null;
 
   constructor() {
     this.init().catch((error) => {
       console.error('Failed to initialize RabbitMQ service: ', error);
     });
+  }
+
+  public static getInstance() {
+    if (!this.instance) {
+      this.instance = new RabbitMQService();
+    }
+    return this.instance;
   }
 
   private generateRabbitMQUrl(): string {
@@ -26,17 +35,28 @@ export class RabbitMQService {
     return `amqp://${username}:${password}@${host}:${port}`;
   }
 
-  public async init() {
+  private async _initAsync() {
     try {
       this.connection = await amqp.connect(this.url);
       this.channel = await this.connection.createChannel();
       await this.channel.assertQueue(this.queueIn);
       this.consumeMessages((msg) => {
         if (msg !== null) {
-          this._messageService.processIncomingMessage(
-            JSON.parse(msg.content.toString()),
-            this.sendMessage.bind(this)
-          );
+          try {
+            this._messageService.processIncomingMessage(
+              JSON.parse(msg.content.toString()),
+              this.sendMessage.bind(this)
+            );
+          } catch (err: any) {
+            const sendError: any = {
+              success: false,
+              data: null,
+              score: 0,
+              conversationUuid: JSON.parse(msg.content.toString())
+                .conversationUuid,
+            };
+            this.sendMessage(sendError);
+          }
           this.channel.ack(msg);
         }
       });
@@ -49,9 +69,18 @@ export class RabbitMQService {
     }
   }
 
+  public init() {
+    if (!this._initPromise) {
+      this._initPromise = this._initAsync();
+    }
+    return this._initPromise;
+  }
+
   public async sendMessage(message: IMessage) {
-    console.log("HOLA")
-    return this.channel.sendToQueue(this.queueOut, Buffer.from(JSON.stringify(message)));
+    return this.channel.sendToQueue(
+      this.queueOut,
+      Buffer.from(JSON.stringify(message))
+    );
   }
 
   public async consumeMessages(
