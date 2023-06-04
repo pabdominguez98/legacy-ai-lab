@@ -14,8 +14,9 @@ export class AIContextService extends AIConfigService {
       agentName +
       ', I work for the company ' +
       companyName +
-      ' my work is to answer the question if i can find the answer inside the previous conversation.'+
-      'I will answer with a "False" if i have not the specific information that we need to answer. For example if the user is asking for some internal operation in the company';
+      ' my work is to answer the question if i can find the answer inside the previous conversation.' +
+      `\nI will allways respect the user language` +
+      '\nI will answer with a "False" if i have not the specific information that we need to answer. For example if the user is asking for some internal operation in the company';
 
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
@@ -24,8 +25,8 @@ export class AIContextService extends AIConfigService {
       },
       {
         role: 'user',
-        content: userQA,
-      }
+        content: `Avoid to say "Hi" if is already in the conversation.\n${userQA}`,
+      },
     ];
     const response: any = await this._openai.createChatCompletion({
       model: `${this.OPEN_API_MODEL}`,
@@ -65,21 +66,17 @@ export class AIContextService extends AIConfigService {
 
   public async getWelcomeMessage(data: any): Promise<IContextResponses> {
     const { agentName, companyName, message } = data;
-    console.log(agentName, companyName, message)
-    const condition: string =
-      'Hello! I am an assistant from ' +
-      companyName +
-      '. Whenever I receive a greeting or asked how I am, I will respond by welcoming you to ' +
-      companyName +
-      ' and courteously offering my help. My name is ' +
-      agentName;
+    console.log(agentName, companyName, message);
     const messagesToSend: ChatCompletionRequestMessage[] = [
+      {
+        role: 'system',
+        content: `You are ${agentName}, assistant from ${companyName}. You received this first user message: ${message}. You just need to answer with a simple welcome or greeting and respecting the user language`,
+      },
       {
         role: 'user',
         content:
-          `Use the next message or messages ONLY to determinate the language: "${message}", then answer only a greeting message as ${agentName} from the company ${companyName} respecting that language.`+
-          `DONT provide any extra information. Only the greeting message. NEVER say that you are an virtual assistant. If is needed just say that you are ${agentName} from ${companyName}. Be kind and friendly. 
-          for example: "Hello! Thank you for comunicate with ${companyName} I am ${agentName}, how can i help you today"`,
+          `You are ${agentName}, assistant from ${companyName}. You received this first user message: ${message}. Use the message only to detect the language.` +
+          `\nAnswer me only with a greeting and say that you are ${agentName} in the same user language.`,
       },
     ];
     const response: any = await this._openai.createChatCompletion({
@@ -87,7 +84,7 @@ export class AIContextService extends AIConfigService {
       messages: messagesToSend,
     });
     return {
-      condition,
+      condition: 'No condition',
       response: response.data.choices[0].message.content,
     };
   }
