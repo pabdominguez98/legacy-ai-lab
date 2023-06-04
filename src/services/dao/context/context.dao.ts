@@ -5,6 +5,17 @@ import { IDataPaginator } from '../../../common/types';
 export class ContextDAO {
   constructor() {}
 
+  public async getCompanyQuestionDataMetaInfo(
+    contextUuids: string[]
+  ): Promise<IAIContext[]> {
+    return await AIContextModel.find(
+      {
+        contextUuid: { $in: contextUuids },
+      },
+      { _id: 0, answer: 1 }
+    ).lean();
+  }
+
   public async getCompanyQuestionData(
     categoryUuid: string,
     questions: string[]
@@ -14,7 +25,7 @@ export class ContextDAO {
         categoryUuid,
         question: { $in: questions },
       },
-      { _id: 0, answer: 1 }
+      { _id: 0, answer: 1, contextUuid: 1 }
     ).lean();
   }
 

@@ -13,6 +13,23 @@ export class SessionDAO {
     }).lean();
   }
 
+  public async getAndUpdateMetaInfo(
+    sessionUuid: string,
+    contextUuids: string[]
+  ): Promise<IAISession> {
+    console.log(sessionUuid, contextUuids)
+    const getDataUuid: any = await AISessionModel.findOne({
+      sessionUuid,
+    }).lean();
+    const metaInformation: string[] = getDataUuid.metaInformation;
+    const mixMetaData: string[] = [...contextUuids, ...metaInformation];
+    let uniqueArray: string[] = [...new Set(mixMetaData)];
+    return await AISessionModel.findOneAndUpdate(
+      { sessionUuid },
+      { $set: { metaInformation: uniqueArray } }
+    ).lean();
+  }
+
   public async getAndUpdateSession(
     conversationUuid: string,
     categoryUuid: string
