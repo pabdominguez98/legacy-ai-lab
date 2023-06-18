@@ -1,39 +1,29 @@
 name: CICD Development
 on:
-  push:
+  workflow_dispatch:
     branches:
       - develop
-
+env:
+  IMAGE: dupinapp/ai-delta-dev:latest
+  IMAGE_NAME: dupinapp/ai-delta-dev
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
-
-      - name: Extract version
-        id: pkg
-        run: echo "::set-output name=version::$(node -p "require('./package.json').version")"
-      
-      - name: Setup Docker Meta
-        id: meta
-        uses: docker/metadata-action@v3
-        with:
-          images: dupinapp/ai-delta-dev
-          tags: |
-            type=semver,pattern={{version}}
-            type=sha,prefix=commit-
-
-      - name: Login to DockerHub
-        run: echo ${{ secrets.DOCKERHUB_PASSWORD }} | docker login -u ${{ secrets.DOCKERHUB_USERNAME }} --password-stdin
-      
-      - name: Build and push Docker image
+      - name: Build, tag, and push image to DockerHub
+        id: build-image
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
         run: |
-          docker build --build-arg NPM_TOKEN=${{ secrets.NPM_TOKEN }} . -t ${{ steps.meta.outputs.tags }}
-          docker push ${{ steps.meta.outputs.tags }}
-
+          docker build --build-arg NPM_TOKEN=$NPM_TOKEN . -t $IMAGE
+          echo $DOCKERHUB_PASSWORD | docker login -u $DOCKERHUB_USERNAME --password-stdin
+          docker push $IMAGE
   deploy:
-    needs: build
     runs-on: ubuntu-latest
+    needs: build
     steps:
       - name: Deploy docker container in DO
         uses: appleboy/ssh-action@master
@@ -43,12 +33,11 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           passphrase: ${{ secrets.SSH_PASSPHRASE }}
           port: ${{ secrets.SSH_PORT }}
-          envs: DOCKER_HUB_USERNAME,DOCKER_HUB_PASSWORD
+          envs: IMAGE,DOCKER_HUB_USERNAME,DOCKER_HUB_PASSWORD
           script: |
-            IMAGE="${{ steps.meta.outputs.tags }}"
             echo $DOCKER_HUB_PASSWORD | docker login -u $DOCKER_HUB_USERNAME --password-stdin
-            if docker image inspect $IMAGE > /dev/null 2>&1; then
-              docker image rm $IMAGE
+            if docker image inspect $IMAGE_NAME > /dev/null 2>&1; then
+              docker image rm $IMAGE_NAME
             fi
             docker pull $IMAGE
             if docker ps -a | grep -q 'ai-delta-dev'; then
