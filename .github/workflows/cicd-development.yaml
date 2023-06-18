@@ -15,27 +15,14 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v2
-        with:
-          node-version: 18
-
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Get version
-        id: package
-        run: |
-          echo "::set-output name=version::$(node -p "require('./package.json').version")"
-
       - name: Create and push tag
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Ensure you have this secret set in your repository settings
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
-          git tag v${{ steps.package.outputs.version }}
-          git push origin v${{ steps.package.outputs.version }}
+          git tag v${{ github.event.inputs.version }}
+          git push origin v${{ github.event.inputs.version }}
 
       - name: Build, tag, and push image to DockerHub
         id: build-image
@@ -44,14 +31,14 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
         run: |
-          IMAGE="dupinapp/ai-delta-dev:${{ steps.package.outputs.version }}"
+          IMAGE="dupinapp/ai-delta-dev:${{ github.event.inputs.version }}"
           docker build --build-arg NPM_TOKEN=$NPM_TOKEN . -t $IMAGE
           echo $DOCKERHUB_PASSWORD | docker login -u $DOCKERHUB_USERNAME --password-stdin
           docker push $IMAGE
-          
+
       - name: Set the image as output
         id: export_image
-        run: echo "::set-output name=IMAGE::dupinapp/ai-delta-dev:${{ steps.package.outputs.version }}"
+        run: echo "::set-output name=IMAGE::dupinapp/ai-delta-dev:${{ github.event.inputs.version }}"
 
   deploy:
     needs: build
