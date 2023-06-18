@@ -15,9 +15,22 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v3
 
-      - name: Create and push tag
+      - name: Check if tag exists
+        id: check_tag
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Ensure you have this secret set in your repository settings
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_EXISTS=$(curl -s -H "Authorization: token $GITHUB_TOKEN" https://api.github.com/repos/$GITHUB_REPOSITORY/git/ref/tags/v${{ github.event.inputs.version }} | jq -r .ref)
+          if [ "$TAG_EXISTS" != "null" ]; then
+            echo "::set-output name=exists::true"
+          else
+            echo "::set-output name=exists::false"
+          fi
+
+      - name: Create and push tag
+        if: steps.check_tag.outputs.exists == 'false'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name github-actions
           git config user.email github-actions@github.com
@@ -25,6 +38,7 @@ jobs:
           git push origin v${{ github.event.inputs.version }}
 
       - name: Build, tag, and push image to DockerHub
+        if: steps.check_tag.outputs.exists == 'false'
         id: build-image
         env:
           NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
