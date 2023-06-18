@@ -1,27 +1,42 @@
 name: CICD Development
 on:
   workflow_dispatch:
+    branches:
+      - develop
     inputs:
       version:
         description: 'Version to build and deploy'
         required: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v3
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v2
         with:
-          ref: ${{ github.event.inputs.version }}
-      - name: Check if image already exists
-        env:
-          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
-          DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
+          node-version: 14
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Get version
+        id: package
         run: |
-          echo $DOCKERHUB_PASSWORD | docker login -u $DOCKERHUB_USERNAME --password-stdin
-          if docker manifest inspect dupinapp/ai-delta-dev:${{ github.event.inputs.version }} > /dev/null; then
-            echo "Image with this version already exists. Please specify a different version."
-            exit 1
-          fi
+          echo "::set-output name=version::$(node -p "require('./package.json').version")"
+
+      - name: Create and push tag
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}  # Ensure you have this secret set in your repository settings
+        run: |
+          git config user.name github-actions
+          git config user.email github-actions@github.com
+          git tag v${{ steps.package.outputs.version }}
+          git push origin v${{ steps.package.outputs.version }}
+
       - name: Build, tag, and push image to DockerHub
         id: build-image
         env:
@@ -29,12 +44,15 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
         run: |
-          IMAGE="dupinapp/ai-delta-dev:${{ github.event.inputs.version }}"
+          IMAGE="dupinapp/ai-delta-dev:${{ steps.package.outputs.version }}"
           docker build --build-arg NPM_TOKEN=$NPM_TOKEN . -t $IMAGE
+          echo $DOCKERHUB_PASSWORD | docker login -u $DOCKERHUB_USERNAME --password-stdin
           docker push $IMAGE
+          
       - name: Set the image as output
         id: export_image
-        run: echo "::set-output name=IMAGE::dupinapp/ai-delta-dev:${{ github.event.inputs.version }}"
+        run: echo "::set-output name=IMAGE::dupinapp/ai-delta-dev:${{ steps.package.outputs.version }}"
+
   deploy:
     needs: build
     runs-on: ubuntu-latest
