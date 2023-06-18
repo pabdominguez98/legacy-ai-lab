@@ -9,7 +9,7 @@ on:
         required: true
 
 jobs:
-  check_and_build:
+  build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout code
@@ -55,9 +55,12 @@ jobs:
         run: echo "::set-output name=IMAGE::dupinapp/ai-delta-dev:${{ github.event.inputs.version }}"
 
   deploy:
-    needs: check_and_build
+    needs: build
     runs-on: ubuntu-latest
     steps:
+      - name: Debug image value
+        run: echo "IMAGE value is ${{ steps.export_image.outputs.IMAGE }}"
+
       - name: Deploy docker container in DO
         uses: appleboy/ssh-action@master
         with:
@@ -68,7 +71,7 @@ jobs:
           port: ${{ secrets.SSH_PORT }}
           envs: DOCKER_HUB_USERNAME,DOCKER_HUB_PASSWORD
           script: |
-            IMAGE="${{ needs.check_and_build.outputs.export_image }}"
+            IMAGE="${{ steps.export_image.outputs.IMAGE }}"
             echo $DOCKER_HUB_PASSWORD | docker login -u $DOCKER_HUB_USERNAME --password-stdin
             if docker image inspect $IMAGE > /dev/null 2>&1; then
               docker image rm $IMAGE
