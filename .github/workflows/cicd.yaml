@@ -3,14 +3,27 @@ on:
   workflow_dispatch:
     branches:
       - develop
-env:
-  IMAGE: dupinapp/ai-delta-dev:latest
-  IMAGE_NAME: dupinapp/ai-delta-dev
+    inputs:
+      version:
+        description: 'Version to build and deploy'
+        required: true
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
+        with:
+          ref: ${{ github.event.inputs.version }}
+      - name: Check if image already exists
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
+        run: |
+          echo $DOCKERHUB_PASSWORD | docker login -u $DOCKERHUB_USERNAME --password-stdin
+          if docker manifest inspect dupinapp/ai-delta-dev:${{ github.event.inputs.version }} > /dev/null; then
+            echo "Image with this version already exists. Please specify a different version."
+            exit 1
+          fi
       - name: Build, tag, and push image to DockerHub
         id: build-image
         env:
@@ -18,12 +31,15 @@ jobs:
           DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
           DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
         run: |
+          IMAGE="dupinapp/ai-delta-dev:${{ github.event.inputs.version }}"
           docker build --build-arg NPM_TOKEN=$NPM_TOKEN . -t $IMAGE
-          echo $DOCKERHUB_PASSWORD | docker login -u $DOCKERHUB_USERNAME --password-stdin
           docker push $IMAGE
+      - name: Set the image as output
+        id: export_image
+        run: echo "::set-output name=IMAGE::dupinapp/ai-delta-dev:${{ github.event.inputs.version }}"
   deploy:
-    runs-on: ubuntu-latest
     needs: build
+    runs-on: ubuntu-latest
     steps:
       - name: Deploy docker container in DO
         uses: appleboy/ssh-action@master
@@ -33,11 +49,12 @@ jobs:
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           passphrase: ${{ secrets.SSH_PASSPHRASE }}
           port: ${{ secrets.SSH_PORT }}
-          envs: IMAGE,DOCKER_HUB_USERNAME,DOCKER_HUB_PASSWORD
+          envs: DOCKER_HUB_USERNAME,DOCKER_HUB_PASSWORD
           script: |
+            IMAGE="${{ steps.export_image.outputs.IMAGE }}"
             echo $DOCKER_HUB_PASSWORD | docker login -u $DOCKER_HUB_USERNAME --password-stdin
-            if docker image inspect $IMAGE_NAME > /dev/null 2>&1; then
-              docker image rm $IMAGE_NAME
+            if docker image inspect $IMAGE > /dev/null 2>&1; then
+              docker image rm $IMAGE
             fi
             docker pull $IMAGE
             if docker ps -a | grep -q 'ai-delta-dev'; then
