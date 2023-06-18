@@ -15,7 +15,8 @@ jobs:
         id: package_version
         run: |
           VERSION=$(jq -r ".version" package.json)
-          echo "::set-output name=VERSION::$VERSION"
+          echo "VERSION::$VERSION" >> $GITHUB_STATE
+
   displayVersion:
     needs: getVersion
     runs-on: ubuntu-latest
