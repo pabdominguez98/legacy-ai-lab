@@ -1,6 +1,6 @@
 name: CICD Development
 on:
-  push:
+  workflow_dispatch:
     branches:
       - develop
 env:
