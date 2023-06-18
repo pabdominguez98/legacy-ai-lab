@@ -1,0 +1,65 @@
+name: CICD Development
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build and deploy'
+        required: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v3
+        with:
+          ref: ${{ github.event.inputs.version }}
+      - name: Check if image already exists
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
+        run: |
+          echo $DOCKERHUB_PASSWORD | docker login -u $DOCKERHUB_USERNAME --password-stdin
+          if docker manifest inspect dupinapp/ai-delta-dev:${{ github.event.inputs.version }} > /dev/null; then
+            echo "Image with this version already exists. Please specify a different version."
+            exit 1
+          fi
+      - name: Build, tag, and push image to DockerHub
+        id: build-image
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_PASSWORD: ${{ secrets.DOCKERHUB_PASSWORD }}
+        run: |
+          IMAGE="dupinapp/ai-delta-dev:${{ github.event.inputs.version }}"
+          docker build --build-arg NPM_TOKEN=$NPM_TOKEN . -t $IMAGE
+          docker push $IMAGE
+      - name: Set the image as output
+        id: export_image
+        run: echo "::set-output name=IMAGE::dupinapp/ai-delta-dev:${{ github.event.inputs.version }}"
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Deploy docker container in DO
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          passphrase: ${{ secrets.SSH_PASSPHRASE }}
+          port: ${{ secrets.SSH_PORT }}
+          envs: DOCKER_HUB_USERNAME,DOCKER_HUB_PASSWORD
+          script: |
+            IMAGE="${{ steps.export_image.outputs.IMAGE }}"
+            echo $DOCKER_HUB_PASSWORD | docker login -u $DOCKER_HUB_USERNAME --password-stdin
+            if docker image inspect $IMAGE > /dev/null 2>&1; then
+              docker image rm $IMAGE
+            fi
+            docker pull $IMAGE
+            if docker ps -a | grep -q 'ai-delta-dev'; then
+              docker stop ai-delta-dev
+              docker rm ai-delta-dev
+            fi
+            docker run --env-file /var/env/ai-dev/.env -dp 3098:3098 --name ai-delta-dev $IMAGE
+            if [ -n "$(docker images --filter "dangling=true" -q --no-trunc)" ]; then
+              docker rmi $(docker images --filter "dangling=true" -q --no-trunc)
+            fi
