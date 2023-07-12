@@ -39,8 +39,8 @@
     "typescript": "^5.0.4"
   },
   "dependencies": {
-    "@dupin/dupin-knex": "^1.6.13",
-    "@dupin/mongoose": "^0.6.10",
+    "@dupin/dupin-knex": "^1.7.7",
+    "@dupin/mongoose": "^0.7.9",
     "@types/amqplib": "^0.10.1",
     "@types/cookie-parser": "^1.4.3",
     "@types/cors": "^2.8.13",

@@ -16,8 +16,10 @@ import { ChatCompletionRequestMessage } from 'openai';
 import { ContextDAO } from '../dao/context/context.dao';
 import { CategoryDAO } from '../dao/category/category.dao';
 import { MessagesOutService } from '../messages/out.messages.service';
+import { PromptService } from '../prompts/prompts.services';
 
 export class AIChatService {
+  private _langContent: PromptService = new PromptService();
   private _sessionDAO: SessionDAO = new SessionDAO();
   private _messageDAO: MessageDAO = new MessageDAO();
   private _contextDAO: ContextDAO = new ContextDAO();
@@ -95,7 +97,6 @@ export class AIChatService {
     lastMessages.data.reverse().forEach((i: any) => {
       messagesOrdered = `${messagesOrdered}\n${i.content}`;
     });
-    console.log(messagesOrdered);
     if (!!!session.isWelcomed) {
       let contextResponse: IContextResponses =
         await this.genericRetryMethod<IContextResponses>(
@@ -103,17 +104,18 @@ export class AIChatService {
             agentName: conversationData.company.aiAgentName,
             companyName: conversationData.company.name,
             message: messagesOrdered,
+            language: session.language,
           },
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
           15000,
           5
         );
-      console.log(contextResponse);
       this._sessionDAO.update(session.sessionUuid, { isWelcomed: true });
       let determinateWelcome: IContextResponses =
         await this.genericRetryMethod<IContextResponses>(
           {
             message: messagesOrdered,
+            language: session.language,
           },
           this._aiCategoryService.determinateWelcome.bind(
             this._aiCategoryService
@@ -121,7 +123,7 @@ export class AIChatService {
           15000,
           5
         );
-      console.log('IS GREETING: ', determinateWelcome);
+      console.info('IS GREETING: ', determinateWelcome);
       if (!!determinateWelcome.response) {
         return {
           success: true,
@@ -145,12 +147,12 @@ export class AIChatService {
     const categoryKeywords: string[] = listCategories.data.map(
       (i: any) => i.keyword
     );
-    console.log(categoryKeywords);
     let category: IDetermineCategoryResponse =
       await this.genericRetryMethod<IDetermineCategoryResponse>(
         {
           categories: categoryKeywords,
           message: messagesOrdered,
+          language: session.language,
         },
         this._aiCategoryService.determineCategory.bind(this._aiCategoryService),
         15000,
@@ -163,6 +165,8 @@ export class AIChatService {
         score: 0,
       };
     }
+    console.info('The category selected is: ', category);
+
     const findCategory: any = listCategories.data.find(
       (i: any) => i.keyword === category.category
     );
@@ -224,7 +228,7 @@ export class AIChatService {
     generateUserQAndAList.forEach((i: any) => {
       conversationDataSet = `${conversationDataSet}${i.role}: ${i.content}\n`;
     });
-    console.log(conversationDataSet);
+    console.info(conversationDataSet);
     const getQAFromCategory: IDataPaginator<Document<IAIContext>> =
       await this._contextDAO.getQAByCategoryUuid(session.categoryUuid, 0, 10);
     getQAFromCategory.data.forEach((i: any) => {
@@ -243,6 +247,7 @@ export class AIChatService {
       {
         availableQuestions: questionFactory,
         contextCuestion: userQuestion,
+        language: session.language,
       },
       this._aiCategoryService.getDataSetQuestions.bind(this._aiCategoryService),
       15000,
@@ -253,6 +258,7 @@ export class AIChatService {
         {
           availableQuestions: questionFactory,
           contextCuestion: userQuestion,
+          language: session.language,
         },
         this._aiCategoryService.getDataSetQuestions.bind(
           this._aiCategoryService
@@ -279,8 +285,7 @@ export class AIChatService {
         session.categoryUuid,
         tempResponse
       );
-    console.log('getCompanyQuestionData');
-    console.log(getCompanyQuestionData);
+
     const questionsMetaUuids: string[] = getCompanyQuestionData.map(
       (i: any) => i.contextUuid
     );
@@ -306,14 +311,17 @@ export class AIChatService {
       getMoreBasedMetadataAnswers.forEach((i: any) => {
         companyMetadataString = `${companyMetadataString}${i.answer}\n`;
       });
-      const pseudoPrompt: string =
-        `\n${companyMetadataString}Based on all these information and only with that information, answer the next thread shortly: ${conversationDataSet}.` +
-        `\nRespect the languaje and avoid writing more than necessary. If you feel that you can't answer the user messages, or you haven't enought information, answer me only with the word "False", only the word "False".`;
+      const pseudoPrompt: string = this._langContent
+        .getChatPrompts(session.language)
+        .pseudoPrompt // pseudo prompt language auto selected
+        .replace('{{companyMetadataString}}', companyMetadataString)
+        .replace('{{conversationDataSet}}', conversationDataSet);
       const finalResponse = await this.genericRetryMethod<IContextResponses>(
         {
           companyName,
           agentName,
           userQA: pseudoPrompt,
+          language: session.language,
         },
         this._aiContextService.getResponseWoCat.bind(this._aiContextService),
         15000,
@@ -322,8 +330,8 @@ export class AIChatService {
       const responseAnalysis: boolean = this._aiCategoryService.analyzeResponse(
         finalResponse.response.toString()
       );
-      console.log(finalResponse);
-      console.log('CAN BE SENT: ', responseAnalysis);
+      console.info(finalResponse);
+      console.info('CAN BE SENT: ', responseAnalysis);
       if (!!responseAnalysis) {
         return {
           success: true,
@@ -349,10 +357,14 @@ export class AIChatService {
     getCompanyQuestionData.forEach((i: any) => {
       companyMetadataString = `${companyMetadataString}${i.answer}\n`;
     });
+    // console.info('getCompanyQuestionData ', getCompanyQuestionData);
+    // console.info('companyMetadataString ', companyMetadataString);
+    // console.info('conversationDataSet ', conversationDataSet);
 
-    const finalPrompt: string =
-      `\n${companyMetadataString}Based on all these information and only with that information, answer the next thread shortly: ${conversationDataSet}.` +
-      `\nRespect the languaje and avoid writing more than necessary. If you feel that you can't answer the user messages, or you haven't enought information, answer me only with the word "False", only the word "False".`;
+    const finalPrompt: string = this._langContent
+      .getChatPrompts(session.language)
+      .finalPrompt.replace('companyMetadataString', companyMetadataString)
+      .replace('conversationDataSet', conversationDataSet);
 
     generateUserQAndAList[generateUserQAndAList.length - 1].content =
       finalPrompt;
@@ -362,6 +374,7 @@ export class AIChatService {
         companyName,
         agentName,
         userQA: finalPrompt,
+        language: session.language,
       },
       this._aiContextService.getResponseWoCat.bind(this._aiContextService),
       15000,
@@ -370,8 +383,8 @@ export class AIChatService {
     const responseAnalysis: boolean = this._aiCategoryService.analyzeResponse(
       finalResponse.response.toString()
     );
-    console.log(finalResponse);
-    console.log('CAN BE SENT: ', responseAnalysis);
+    console.info('finalResponse ', finalResponse);
+    console.info('CAN BE SENT: ', responseAnalysis);
     if (!!responseAnalysis) {
       return {
         success: true,
@@ -401,7 +414,7 @@ export class AIChatService {
           ),
         ]);
       } catch (error) {
-        console.log(`Attempt ${i + 1} failed. Retrying...`);
+        console.info(`Attempt ${i + 1} failed. Retrying...`);
       }
     }
 

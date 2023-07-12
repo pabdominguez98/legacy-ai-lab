@@ -22,7 +22,7 @@ export class MessagesService {
           conversation.company?.companyUuid,
           currentWaiter
         );
-      console.log(response);
+      console.info('generateResponse() ', response);
       if (!!response.currentWaiterError) {
         return;
       }

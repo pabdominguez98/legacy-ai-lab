@@ -18,7 +18,7 @@ export class MongoConfiguration {
       mongoose.connect(DB_URI, options).then(() => {
         console.info(`${getServiceEnvironment()} | Mongodb Connected`);
         resolve(true);
-      })
-    })
+      });
+    });
   }
 }

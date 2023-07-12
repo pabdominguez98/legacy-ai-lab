@@ -1,9 +1,11 @@
 import { Router } from 'express';
 import { AIChatController } from '../../controllers/ai/ai.chat.controller';
+import { IAIChatController } from './ai.interface';
 
 export class AiChatRouter {
   private _router: Router;
-  private _aiChatController: AIChatController = new AIChatController();
+  private _aiChatController: IAIChatController = new AIChatController();
+
   constructor() {
     this._router = Router();
     this.initRoutes();

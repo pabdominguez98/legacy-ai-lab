@@ -1,13 +1,12 @@
 name: Read Version
 on:
-  workflow_dispatch:
+  push:
     branches:
-      - develop
+      - main
+
 jobs:
   getVersion:
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.package_version.outputs.VERSION }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v3
@@ -15,12 +14,7 @@ jobs:
         id: package_version
         run: |
           VERSION=$(jq -r ".version" package.json)
-          echo "VERSION::$VERSION" >> $GITHUB_STATE
-
-  displayVersion:
-    needs: getVersion
-    runs-on: ubuntu-latest
-    steps:
+          echo "::set-output name=VERSION::$VERSION"
       - name: Show version
         run: |
-          echo "The version is ${{ needs.getVersion.outputs.version }}"
+          echo "The version is ${{ steps.package_version.outputs.VERSION }}"
