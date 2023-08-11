@@ -81,6 +81,7 @@ export class AIQualityService extends AIConfigService {
   private analyzeResponse(content: string): boolean {
     const hasTrue: boolean = /true/i.test(content);
     const hasFalse: boolean = /false/i.test(content);
-    return hasTrue || !hasFalse;
+    const hasFalso: boolean = /Falso/i.test(content);
+    return hasTrue || !hasFalse || !hasFalso;
   }
 }
