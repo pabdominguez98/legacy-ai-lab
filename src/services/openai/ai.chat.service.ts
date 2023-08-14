@@ -104,7 +104,7 @@ export class AIChatService {
             agentName: conversationData.company.aiAgentName,
             companyName: conversationData.company.name,
             message: messagesOrdered,
-            language: session.language,
+            session,
           },
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
           15000,
@@ -115,7 +115,7 @@ export class AIChatService {
         await this.genericRetryMethod<IContextResponses>(
           {
             message: messagesOrdered,
-            language: session.language,
+            session,
           },
           this._aiCategoryService.determinateWelcome.bind(
             this._aiCategoryService
@@ -152,7 +152,7 @@ export class AIChatService {
         {
           categories: categoryKeywords,
           message: messagesOrdered,
-          language: session.language,
+          session,
         },
         this._aiCategoryService.determineCategory.bind(this._aiCategoryService),
         15000,
@@ -247,7 +247,7 @@ export class AIChatService {
       {
         availableQuestions: questionFactory,
         contextCuestion: userQuestion,
-        language: session.language,
+        session,
       },
       this._aiCategoryService.getDataSetQuestions.bind(this._aiCategoryService),
       15000,
@@ -258,7 +258,7 @@ export class AIChatService {
         {
           availableQuestions: questionFactory,
           contextCuestion: userQuestion,
-          language: session.language,
+          session,
         },
         this._aiCategoryService.getDataSetQuestions.bind(
           this._aiCategoryService
@@ -272,6 +272,7 @@ export class AIChatService {
         {
           availableQuestions: questionFactory,
           contextCuestion: userQuestion,
+          session,
         },
         this._aiCategoryService.getDataSetQuestions.bind(
           this._aiCategoryService
@@ -321,7 +322,7 @@ export class AIChatService {
           companyName,
           agentName,
           userQA: pseudoPrompt,
-          language: session.language,
+          session,
         },
         this._aiContextService.getResponseWoCat.bind(this._aiContextService),
         15000,
@@ -339,6 +340,7 @@ export class AIChatService {
           score: 10,
         };
       }
+
       return {
         success: false,
         data: 'Non available but with heritage',
@@ -374,7 +376,7 @@ export class AIChatService {
         companyName,
         agentName,
         userQA: finalPrompt,
-        language: session.language,
+        session,
       },
       this._aiContextService.getResponseWoCat.bind(this._aiContextService),
       15000,
@@ -413,7 +415,8 @@ export class AIChatService {
             setTimeout(() => reject(new Error('Timeout')), timeout)
           ),
         ]);
-      } catch (error) {
+      } catch (error: any) {
+        console.info(error);
         console.info(`Attempt ${i + 1} failed. Retrying...`);
       }
     }

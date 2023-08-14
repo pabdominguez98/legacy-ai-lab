@@ -37,7 +37,9 @@ export class AIChatController {
         return next(new Error('Company not found'));
       }
       const language: string | any = companyData.language;
+      const sessionAiModel: string | any = companyData.sessionAiModel;
       console.info('The company language is: ', language);
+      console.info('The company AI model is: ', sessionAiModel);
       let sessionLookUp: any | IAISession | null =
         await this._sessionDAO.getByConversationUuid(inputDTO.conversationUuid);
       if (!!!sessionLookUp) {
@@ -52,6 +54,7 @@ export class AIChatController {
           isWelcomed: false,
           gpt3: 0,
           gpt4: 0,
+          sessionAiModel: sessionAiModel,
           metaInformation: [],
         });
       }
