@@ -1,0 +1,123 @@
+name: CICD Previous Versions To Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      imageTag:
+        description: 'ECR Image Tag'
+        required: true
+        default: 'latest'
+
+env:
+  AWS_REGION: us-east-1
+  PRODUCTION_ECR_REPOSITORY: dupin-ai-prod
+  ECS_SERVICE: dupin-ai-prod
+  ECS_CLUSTER: dupin-production-cluster
+  TASK_DEFINITION_FAMILY: dupin-ai-prod
+  CONTAINER_NAME: dupin-ai-prod
+  ENVIRONMENT: production
+
+jobs:
+  deploy:
+    name: Deploy
+    runs-on: ubuntu-latest
+    environment:
+      name: Production
+      url: https://ai.dupin.app/api/health
+    steps:
+      
+    - name: Configure AWS credentials
+      id: aws-login
+      uses: aws-actions/configure-aws-credentials@v1
+      with:
+        aws-access-key-id: ${{ secrets.PRODUCTION_AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.PRODUCTION_AWS_SECRET_ACCESS_KEY }}
+        role-to-assume: ${{ secrets.PRODUCTION_AWS_ROLE_TO_ASSUME }}
+        role-external-id: ${{ secrets.PRODUCTION_AWS_ROLE_EXTERNAL_ID }}
+        role-duration-seconds: 1200
+        role-session-name: deploy-${{ env.PRODUCTION_ECR_REPOSITORY }}-${{ env.ENVIRONMENT }}
+        aws-region: ${{ env.AWS_REGION }}
+    
+    - name: Download task definition
+      run: |
+        aws ecs describe-task-definition --task-definition ${{ env.TASK_DEFINITION_FAMILY }} --query taskDefinition > task-definition.json
+
+    - name: Searching version tag
+      if: inputs.imageTag == 'latest'
+      id: latest-tag
+      run: |
+        # Getting all tags associated with 'latest'
+        SS_AWS_ACCOUNT_ID=$(echo "${{ secrets.SHARED_AWS_ECR_DOMAIN }}" | cut -d. -f1)
+        IMAGE_META="$( aws ecr describe-images --registry-id=$SS_AWS_ACCOUNT_ID --repository-name=${{ env.PRODUCTION_ECR_REPOSITORY }} --image-ids=imageTag=${{ inputs.imageTag }} --output json 2> /dev/null )"
+        if [[ $? == 0 ]]; then
+          VERSION_TAG="v$( echo ${IMAGE_META} | jq '.imageDetails[0].imageTags[]' -r | egrep -o '([0-9]{1,}\.)+[0-9]{1,}')"
+          echo "VERSION_TAG: $VERSION_TAG"
+        else
+          echo "::error:: ${{ env.PRODUCTION_ECR_REPOSITORY }}:${{ inputs.imageTag }} not found"
+          exit 1
+        fi
+        # Verifying VERSION_TAG is not empty
+        if [ -z "$VERSION_TAG" ] ; then
+          echo "::error:: There is no valid version tag associated with ${{ inputs.imageTag }}"
+          exit 1
+        fi
+        # Exporting result as step output
+        echo "VERSION_TAG=$VERSION_TAG" >> $GITHUB_OUTPUT
+
+    - name: Checking image existence
+      if: inputs.imageTag != 'latest'
+      id: check-tag
+      run: |
+        SS_AWS_ACCOUNT_ID=$(echo "${{ secrets.SHARED_AWS_ECR_DOMAIN }}" | cut -d. -f1)
+        # Checking existence on ECR of an image with the tag ${{ inputs.imageTag }}
+        TAG=$(aws ecr batch-get-image --registry-id=$SS_AWS_ACCOUNT_ID --repository-name=${{ env.PRODUCTION_ECR_REPOSITORY }} --image-ids=imageTag=${{ inputs.imageTag }} --query 'images[].imageId.imageTag' --output text)
+        if [ "${{ inputs.imageTag }}" = "$TAG" ]; then
+          echo "The tag provided as input is valid"
+          echo "VERSION_TAG=$TAG" >> $GITHUB_OUTPUT
+        else
+          echo "::error:: The tag provided was not found on the ECR Registry"
+          exit 1
+        fi
+
+    - name: Picking version tag
+      id: pick-tag
+      run: |
+        TAG_FROM_LATEST=${{ steps.latest-tag.outputs.VERSION_TAG }}
+        TAG_FROM_INPUT=${{ steps.check-tag.outputs.VERSION_TAG }}
+        VERIFIED_TAG="${TAG_FROM_LATEST:-$TAG_FROM_INPUT}"
+        echo "$VERIFIED_TAG"
+        echo "::notice::VERIFIED_TAG: $VERIFIED_TAG"
+        echo "VERIFIED_TAG=$VERIFIED_TAG" >> $GITHUB_OUTPUT
+
+    - name: Fill in the new image ID in the Amazon ECS task definition
+      id: task-def
+      uses: aws-actions/amazon-ecs-render-task-definition@v1
+      with:
+        task-definition: task-definition.json
+        container-name: ${{ env.CONTAINER_NAME }}
+        image: ${{ secrets.SHARED_AWS_ECR_DOMAIN }}/${{ env.PRODUCTION_ECR_REPOSITORY }}:${{ steps.pick-tag.outputs.VERIFIED_TAG }}
+
+    - name: Deploy Amazon ECS task definition
+      if: steps.task-def.outcome == 'success'
+      uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+      with:
+        task-definition: ${{ steps.task-def.outputs.task-definition }}
+        service: ${{ env.ECS_SERVICE }}
+        cluster: ${{ env.ECS_CLUSTER }}
+        wait-for-service-stability: true
+
+    - name: Adding environment tag
+      run: |
+        # Re-tagging an existent image
+        SS_AWS_ACCOUNT_ID=$(echo "${{ secrets.SHARED_AWS_ECR_DOMAIN }}" | cut -d. -f1)
+        IMAGES_LIST=$(aws ecr describe-images --registry-id $SS_AWS_ACCOUNT_ID --repository-name $PRODUCTION_ECR_REPOSITORY --image-ids imageTag=${{ inputs.imageTag }} --output json)
+        TAG_INDEX=$(echo $IMAGES_LIST | jq -r --arg ENVIRONMENT "$ENVIRONMENT" '.imageDetails | .[] | .imageTags | index( $ENVIRONMENT )')
+        # Verifying if the tag $ENVIRONMENT is already present or not
+        if [ $TAG_INDEX == 'null' ]
+        then
+            MANIFEST=$(aws ecr batch-get-image --registry-id $SS_AWS_ACCOUNT_ID --repository-name $PRODUCTION_ECR_REPOSITORY --image-ids imageTag=${{ inputs.imageTag }} --query 'images[].imageManifest' --output text)
+            aws ecr put-image --registry-id $SS_AWS_ACCOUNT_ID --repository-name $PRODUCTION_ECR_REPOSITORY --image-tag $ENVIRONMENT --image-manifest "$MANIFEST"
+            echo "The environment tag $ENVIRONMENT was added."
+        else
+            echo "The tag $ENVIRONMENT is already present. No action required."
+        fi
