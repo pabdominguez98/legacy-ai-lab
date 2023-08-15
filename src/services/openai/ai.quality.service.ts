@@ -1,13 +1,17 @@
 import { ChatCompletionRequestMessage } from 'openai';
 import { AIConfigService } from './ai.config.service';
+import { AiChatCompletion } from './ai.chat.completion.service';
 
 export class AIQualityService extends AIConfigService {
+  private _openAiChatCompletion: AiChatCompletion = new AiChatCompletion();
+
   constructor() {
     super();
   }
 
   public async responseQualityTest(data: any): Promise<boolean> {
-    const { condition, userQuestion, assistantResponse } = data;
+    const { condition, userQuestion, assistantResponse, session } = data;
+    console.log('responseQualityTest: ', session.sessionUuid);
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'assistant',
@@ -22,16 +26,21 @@ export class AIQualityService extends AIConfigService {
         content: `User question: ${userQuestion}, then i answered: ${assistantResponse}`,
       },
     ];
-    const response: any = await this._openai.createChatCompletion({
-      model: `${this.OPEN_API_MODEL}`,
-      messages: messagesToSend,
-    });
-    const responseProcessed: string = response.data.choices[0].message.content;
+    const response: any = await this._openAiChatCompletion.openAiChatCompletion(
+      {
+        messagesToSend,
+        model: session.sessionAiModel,
+        session,
+      }
+    );
+    const responseProcessed: string = response.choices[0].message.content;
     return this.analyzeResponse(responseProcessed);
   }
 
   public async welcomeQualityTest(data: any): Promise<boolean> {
-    const { condition, userQuestion, assistantResponse } = data;
+    const { condition, userQuestion, assistantResponse, session } = data;
+    console.log('welcomeQualityTest: ', session.sessionUuid);
+
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'system',
@@ -46,16 +55,21 @@ export class AIQualityService extends AIConfigService {
         content: `User question: ${userQuestion}, then i answered: ${assistantResponse}. Is that really a greeting?`,
       },
     ];
-    const response: any = await this._openai.createChatCompletion({
-      model: `${this.OPEN_API_MODEL}`,
-      messages: messagesToSend,
-    });
-    const responseProcessed: string = response.data.choices[0].message.content;
+    const response: any = await this._openAiChatCompletion.openAiChatCompletion(
+      {
+        messagesToSend,
+        model: session.sessionAiModel,
+        session,
+      }
+    );
+    const responseProcessed: string = response.choices[0].message.content;
     return this.analyzeResponse(responseProcessed);
   }
 
   public async qualityTest(data: any): Promise<boolean> {
-    const { condition, assistantResponse } = data;
+    const { condition, assistantResponse, session } = data;
+    console.log('qualityTest: ', session.sessionUuid);
+
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'assistant',
@@ -70,17 +84,18 @@ export class AIQualityService extends AIConfigService {
         content: assistantResponse,
       },
     ];
-    const response: any = await this._openai.createChatCompletion({
-      model: `${this.OPEN_API_MODEL}`,
-      messages: messagesToSend,
-    });
-    const responseProcessed: string = response.data.choices[0].message.content;
+    const response: any = await this._openAiChatCompletion.openAiChatCompletion(
+      {
+        messagesToSend,
+        model: session.sessionAiModel,
+        session,
+      }
+    );
+    const responseProcessed: string = response.choices[0].message.content;
     return this.analyzeResponse(responseProcessed);
   }
 
-  private analyzeResponse(content: string): boolean {
-    const hasTrue: boolean = /true/i.test(content);
-    const hasFalse: boolean = /false/i.test(content);
-    return hasTrue || !hasFalse;
-  }
+  public analyzeResponse(content: string): boolean {
+    return !/false|falso/i.test(content);
+}
 }
