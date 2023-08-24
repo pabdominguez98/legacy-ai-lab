@@ -5,14 +5,13 @@ import { IInputValidator } from '../../common/types';
 import { inputValidator } from '../../common/validators/input.validator';
 import { IGeneratedResponse } from '../../services/openai/ai.interfaces';
 import { AIChatService } from '../../services/openai/ai.chat.service';
-import { SessionDAO } from '../../services/dao/session/session.dao';
-import { AISessionStatus, IAISession } from '@dupin/mongoose';
+import { AISessionModel, AISessionStatus, IAISession } from '@dupin/mongoose';
+import { CompanyDAO} from '@dupin/dupin-knex';
 import { ICompany } from '@dupin/dupin-knex';
-import { CompanyDAO } from '../../services/dao/company/company.dao';
+
 
 export class AIChatController {
   private _aiChatService: AIChatService = new AIChatService();
-  private _sessionDAO: SessionDAO = new SessionDAO();
   private _companyDAO: CompanyDAO = new CompanyDAO();
   constructor() {}
 
@@ -40,23 +39,27 @@ export class AIChatController {
       const sessionAiModel: string | any = companyData.sessionAiModel;
       console.info('The company language is: ', language);
       console.info('The company AI model is: ', sessionAiModel);
-      let sessionLookUp: any | IAISession | null =
-        await this._sessionDAO.getByConversationUuid(inputDTO.conversationUuid);
+      let sessionLookUp: any | IAISession | null = await AISessionModel.findOne(
+        { conversationUuid: inputDTO.conversationUuid }
+      ).lean();
       if (!!!sessionLookUp) {
-        sessionLookUp = await this._sessionDAO.create({
+        sessionLookUp = await new AISessionModel({
           sessionUuid: uuidv4(),
           conversationUuid: inputDTO.conversationUuid,
           categoryUuid: null,
           status: AISessionStatus.ACTIVE,
           available: true,
           language: language,
+          sessionAiModel: sessionAiModel,
+          sessionCloseIn: companyData.aiCloseTime,
+          sessionCloseAt: null,
           currentWaiter: uuidv4(),
           isWelcomed: false,
           gpt3: 0,
           gpt4: 0,
-          sessionAiModel: sessionAiModel,
           metaInformation: [],
         });
+        await sessionLookUp.save();
       }
       const generateResponse: IGeneratedResponse =
         await this._aiChatService.generateResponse(

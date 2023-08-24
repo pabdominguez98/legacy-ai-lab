@@ -1,6 +1,6 @@
 {
   "name": "dupin-ai-delta",
-  "version": "0.0.9",
+  "version": "0.0.10",
   "description": "Dupin AI Reloaded",
   "main": "dist/server.js",
   "scripts": {
