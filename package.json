@@ -1,6 +1,6 @@
 {
   "name": "dupin-ai-delta",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "Dupin AI Reloaded",
   "main": "dist/server.js",
   "scripts": {
@@ -14,7 +14,7 @@
     "start": "npm run build && node ./dist/server.js",
     "start:dev": "nodemon src/server.ts",
     "update:dupin": "npx update-by-scope @dupin npm install",
-    "update:dupin:wind": "ren .npmrc .npmrc.a && npx update-by-scope @dupin npm install && ren .npmrc.a .npmrc",
+    "update:dupin:wind": "ren .npmrc .npmrc.a || npx update-by-scope @dupin npm install && ren .npmrc.a .npmrc",
     "update:dupin:mac": "mv .npmrc .npmrc.a && npx update-by-scope @dupin npm install && mv .npmrc.a .npmrc"
   },
   "repository": {
@@ -41,8 +41,8 @@
     "typescript": "^5.0.4"
   },
   "dependencies": {
-    "@dupin/dupin-knex": "^1.8.3",
-    "@dupin/mongoose": "^0.8.7",
+    "@dupin/dupin-knex": "^1.8.5",
+    "@dupin/mongoose": "^0.8.8",
     "@types/amqplib": "^0.10.1",
     "@types/cookie-parser": "^1.4.3",
     "@types/cors": "^2.8.13",
