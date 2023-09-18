@@ -41,9 +41,7 @@ export class ContextDAO {
       .skip(offset)
       .limit(limit)
       .lean();
-    const totalCount: number = await AIContextModel.countDocuments({
-      categoryUuid,
-    });
+    const totalCount: number = data.length;
     const totalPages: number = Math.floor(totalCount / limit);
     return {
       success: true,

@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { AIChatController } from '../../controllers/ai/ai.chat.controller';
 import { IAIChatController } from './ai.interface';
+import { apiAuthMiddleware } from '@dupin/dupin-auth-module';
+import { agentMandatory } from '../../middlewares/agent.middleware';
 
 export class AiChatRouter {
   private _router: Router;
@@ -14,6 +16,12 @@ export class AiChatRouter {
     this._router.post(
       '/chat',
       this._aiChatController.generateChatResponse.bind(this._aiChatController)
+    );
+    this._router.post(
+      '/chat/reply',
+      apiAuthMiddleware,
+      agentMandatory,
+      this._aiChatController.generateReplyResponse.bind(this._aiChatController)
     );
   }
   get router(): Router {

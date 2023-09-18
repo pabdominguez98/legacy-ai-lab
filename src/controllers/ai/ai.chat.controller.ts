@@ -5,10 +5,16 @@ import { IInputValidator } from '../../common/types';
 import { inputValidator } from '../../common/validators/input.validator';
 import { IGeneratedResponse } from '../../services/openai/ai.interfaces';
 import { AIChatService } from '../../services/openai/ai.chat.service';
-import { AISessionModel, AISessionStatus, IAISession } from '@dupin/mongoose';
-import { CompanyDAO} from '@dupin/dupin-knex';
+import {
+  AISessionModel,
+  AISessionStatus,
+  IAISession,
+  IMessage,
+  MessageModel,
+} from '@dupin/mongoose';
+import { CompanyDAO } from '@dupin/dupin-knex';
 import { ICompany } from '@dupin/dupin-knex';
-
+import { ReplyInputDto } from '../../dto/input/reply.input.dto';
 
 export class AIChatController {
   private _aiChatService: AIChatService = new AIChatService();
@@ -68,6 +74,36 @@ export class AIChatController {
           'currentWaiter'
         );
       res.status(200).json(generateResponse);
+    } catch (err: any) {
+      next(err);
+    }
+  }
+
+  public async generateReplyResponse(
+    req: Request,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> {
+    try {
+      const { body } = req;
+      const inputDTO: any = new ReplyInputDto(body).build();
+      const validation: IInputValidator = await inputValidator(inputDTO);
+      if (!!!validation.success) {
+        req.statusCode = 400;
+        return next(new Error(validation.message));
+      }
+      const companyData: ICompany | null = await this._companyDAO.getByUuid(
+        inputDTO.companyUuid
+      );
+      let message: IMessage | any = await MessageModel.findOne({
+        messageUuid: inputDTO.messageUuid,
+      }).lean();
+      if (!!!companyData || message.companyUuid != inputDTO.companyUuid) {
+        req.statusCode = 404;
+        return next(new Error('Company not found'));
+      }
+      
+      res.status(200).json({ message, companyData });
     } catch (err: any) {
       next(err);
     }

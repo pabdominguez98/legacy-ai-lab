@@ -1,10 +1,10 @@
 # Summary
 
-[//]: # (This area should provide an overview of why the work is happening and, within reason, should include relevant links to product/design documents and engineering plans. It should provide an overview of the code changes, making use of screenshots or gifs if it's necessary.)
+[//]: # "This area should provide an overview of why the work is happening and, within reason, should include relevant links to product/design documents and engineering plans. It should provide an overview of the code changes, making use of screenshots or gifs if it's necessary."
 
 ## Type of Change
 
-[//]: # (Use this section to indicate the type of change being performed. Please check all options that are relevant.)
+[//]: # 'Use this section to indicate the type of change being performed. Please check all options that are relevant.'
 
 - [ ] Bug fix (non-breaking change which fixes an issue)
 - [ ] Adjusting existing functionality (non-breaking change which improves existing functionality)
@@ -15,7 +15,7 @@
 
 ## Srvices affected
 
-[//]: # (Indicate which microservices are affected on this PR)
+[//]: # 'Indicate which microservices are affected on this PR'
 
 - [ ] chat-ui
 - [ ] auth-ui
@@ -27,10 +27,9 @@
 - [ ] dupin-integrations-api
 - [ ] dupin-ai-reactor
 
-
 ## QA Testing
 
-[//]: # (Let reviewers know if a QA is necessary for this PR)
+[//]: # 'Let reviewers know if a QA is necessary for this PR'
 
 These changes:
 
@@ -39,7 +38,7 @@ These changes:
 
 ## Test Strategy
 
-[//]: # (Please describe the tests that you ran to verify your changes. Provide all additional information necessary to aid in QAing these changes. Please also list any relevant details for your test configuration. You may put "N/A" if this section is not applicable.)
+[//]: # 'Please describe the tests that you ran to verify your changes. Provide all additional information necessary to aid in QAing these changes. Please also list any relevant details for your test configuration. You may put "N/A" if this section is not applicable.'
 
 - [ ] Go to `/home` page...
 

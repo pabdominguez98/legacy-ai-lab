@@ -11,7 +11,6 @@ export class AIQualityService extends AIConfigService {
 
   public async responseQualityTest(data: any): Promise<boolean> {
     const { condition, userQuestion, assistantResponse, session } = data;
-    console.log('responseQualityTest: ', session.sessionUuid);
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'assistant',
@@ -39,7 +38,6 @@ export class AIQualityService extends AIConfigService {
 
   public async welcomeQualityTest(data: any): Promise<boolean> {
     const { condition, userQuestion, assistantResponse, session } = data;
-    console.log('welcomeQualityTest: ', session.sessionUuid);
 
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
@@ -68,7 +66,6 @@ export class AIQualityService extends AIConfigService {
 
   public async qualityTest(data: any): Promise<boolean> {
     const { condition, assistantResponse, session } = data;
-    console.log('qualityTest: ', session.sessionUuid);
 
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
@@ -97,5 +94,5 @@ export class AIQualityService extends AIConfigService {
 
   public analyzeResponse(content: string): boolean {
     return !/false|falso/i.test(content);
-}
+  }
 }

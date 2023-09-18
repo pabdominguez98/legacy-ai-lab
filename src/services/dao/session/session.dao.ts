@@ -17,8 +17,6 @@ export class SessionDAO {
     sessionUuid: string,
     contextUuids: string[]
   ): Promise<IAISession> {
-    // console.info('sessionUuid ', sessionUuid);
-    // console.info('contextUuids ', contextUuids);
     const getDataUuid: any = await AISessionModel.findOne({
       sessionUuid,
     }).lean();

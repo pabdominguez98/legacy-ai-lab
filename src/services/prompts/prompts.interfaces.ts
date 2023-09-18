@@ -1,19 +1,17 @@
 export interface CategoriesPromptLocal {
-    getDatasetQuestions: string;
-    isGreeting: string;
-    determinateWelcome: string;
-    determineCategory: string;
+  getDatasetQuestions: string;
+  determinateWelcome: string;
+  determineCategory: string;
+  determineLanguage: string;
 }
 
 export interface ContextPromptLocal {
-    getResponseWoCat: string;
-    avoidHello: string;
-    getResponse: string;
-    getWelcomeMessage_system: string;
-    getWelcomeMessage_user: string;
+  getResponseInstruction: string;
+  getWelcomeMessage_system: string;
+  getWelcomeMessageWithCategory: string;
+  getAwaitAgentResponse: string;
 }
 
 export interface ChatPromptLocal {
-    pseudoPrompt: string;
-    finalPrompt: string;
+  postProcessInstruction: string;
 }

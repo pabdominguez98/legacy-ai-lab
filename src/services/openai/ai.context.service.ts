@@ -1,4 +1,4 @@
-import { ChatCompletionRequestMessage } from 'openai';
+import { ChatCompletionRequestMessage, CreateChatCompletionResponse } from 'openai';
 import { AIConfigService } from './ai.config.service';
 import { IContextResponses } from './ai.interfaces';
 import { PromptService } from '../prompts/prompts.services';
@@ -11,32 +11,22 @@ export class AIContextService extends AIConfigService {
     super();
   }
 
-  public async getResponseWoCat(data: any): Promise<IContextResponses> {
-    const { companyName, agentName, userQA, session } = data;
-    console.log('getResponseWoCat(): ', session.sessionUuid);
+  public async getAwaitDerivationResponse(data: any): Promise<IContextResponses> {
+    const { companyName, session } =
+      data;
     const condition: string = this._langContent
       .getConPrompts(session.language)
-      .getResponseWoCat // response without category (system) language auto selected
+      .getAwaitAgentResponse
       .replace('{{companyName}}', companyName)
-      .replace('{{agentName}}', agentName);
-
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
-        role: 'system',
-        content: condition,
-      },
-      {
         role: 'user',
-        content: this._langContent
-          .getConPrompts(session.language)
-          .avoidHello // avoid hello language auto selected
-          .replace('{{userQA}}', userQA),
+        content: condition,
       },
     ];
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
-        condition,
         model: session.sessionAiModel,
         session,
       }
@@ -47,26 +37,26 @@ export class AIContextService extends AIConfigService {
     };
   }
 
-  public async getResponse(data: any): Promise<IContextResponses> {
-    const { companyName, agentName, userQA, session } = data;
-    console.log('getResponse(): ', session.sessionUuid);
+  public async getResponseWoCat(data: any): Promise<IContextResponses> {
+    const { company: _company, instruction, session, conversationDataSet, userLanguage, companyMetadataString, } =
+      data;
     const condition: string = this._langContent
-      .getConPrompts(session.language)
-      .getResponse // response language auto selected
-      .replace('{{companyName}}', companyName)
-      .replace('{{agentName}}', agentName);
-
+      .getChatPrompts(session.language)
+      .postProcessInstruction
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'system',
-        content: condition,
+        content: instruction,
       },
-      ...userQA,
+      ...conversationDataSet,
+      {
+        role: 'assistant',
+        content: condition.replace('{{language}}', userLanguage).replace('{{companyMetadataString}}', companyMetadataString,)
+      },
     ];
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
-        condition,
         model: session.sessionAiModel,
         session,
       }
@@ -79,37 +69,61 @@ export class AIContextService extends AIConfigService {
 
   public async getWelcomeMessage(data: any): Promise<IContextResponses> {
     const { agentName, companyName, message, session } = data;
-    console.log('getWelcomeMessage(): ', session.sessionUuid);
 
     const messagesToSend: ChatCompletionRequestMessage[] = [
-      {
-        role: 'system',
-        content: this._langContent
-          .getConPrompts(session.language)
-          .getWelcomeMessage_system // wellcome message system language auto selected
-          .replace('{{companyName}}', companyName)
-          .replace('{{agentName}}', agentName)
-          .replace('{{message}}', message),
-      },
       {
         role: 'user',
         content: this._langContent
           .getConPrompts(session.language)
-          .getWelcomeMessage_user // wellcome message user language auto selected
+          .getWelcomeMessage_system
           .replace('{{companyName}}', companyName)
-          .replace('{{agentName}}', agentName),
-      },
+          .replace('{{agentName}}', agentName)
+          .replace('{{message}}', message),
+      }
     ];
-    const response: any = await this._openAiChatCompletion.openAiChatCompletion(
+    const response: CreateChatCompletionResponse = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
         model: session.sessionAiModel,
         session,
       }
     );
+    const completion = response.choices[0].message?.content
+    if (completion?.includes('{') && completion.includes('}')) {
+      return JSON.parse(completion)
+    }
     return {
       condition: 'No condition',
-      response: response.choices[0].message.content,
+      response: false,
+    };
+  }
+  public async getWelcomeMessageWithCat(data: any): Promise<IContextResponses> {
+    const { agentName, companyName, session, language } = data;
+
+    const messagesToSend: ChatCompletionRequestMessage[] = [
+      {
+        role: 'user',
+        content: this._langContent
+          .getConPrompts(session.language)
+          .getWelcomeMessageWithCategory
+          .replace('{{companyName}}', companyName)
+          .replace('{{agentName}}', agentName)
+          .replace('{{language}}', language),
+      }
+    ];
+    const response: CreateChatCompletionResponse = await this._openAiChatCompletion.openAiChatCompletion(
+      {
+        messagesToSend,
+        model: session.sessionAiModel,
+        session,
+        stopSequences: ['.', '¿']
+      }
+    );
+    const completion = response.choices[0].message?.content
+   
+    return {
+      condition: 'No condition',
+      response: completion || false,
     };
   }
 }

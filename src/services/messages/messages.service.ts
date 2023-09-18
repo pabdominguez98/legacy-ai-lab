@@ -22,7 +22,6 @@ export class MessagesService {
           conversation.company?.companyUuid,
           currentWaiter
         );
-      console.info('generateResponse() ', response);
       if (!!response.currentWaiterError) {
         return;
       }
@@ -66,6 +65,7 @@ export class MessagesService {
       content: aiResponse.data,
       mediaUrl: null,
       mimeType: MessageTypes.TEXT,
+      filename: null,
       from: lastMessage.to,
       fromMe: true,
       to: lastMessage.from || '',

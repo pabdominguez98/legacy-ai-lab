@@ -5,9 +5,7 @@ export class CompanyDAO {
   private _companyDAO: CompDAO = new CompDAO();
   constructor() {}
 
-  public async getByUuid(
-    companyUuid: string
-  ): Promise<ICompany | null> {
+  public async getByUuid(companyUuid: string): Promise<ICompany | null> {
     return await this._companyDAO.getByUuid(companyUuid);
   }
 }

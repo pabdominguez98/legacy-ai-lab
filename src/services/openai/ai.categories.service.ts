@@ -1,6 +1,9 @@
-import { ChatCompletionRequestMessage } from 'openai';
+import {
+  ChatCompletionRequestMessage,
+  CreateChatCompletionResponse,
+} from 'openai';
 import { AIConfigService } from './ai.config.service';
-import { IContextResponses, IDetermineCategoryResponse } from './ai.interfaces';
+import { IContextResponses, IDetermineCategoryResponse, IRequestDataSetQuestion, SelectedQuestions } from './ai.interfaces';
 import { PromptService } from '../prompts/prompts.services';
 import { AiChatCompletion } from './ai.chat.completion.service';
 
@@ -11,49 +14,60 @@ export class AICategoryService extends AIConfigService {
     super();
   }
 
-  public async getDataSetQuestions(data: any): Promise<string[] | boolean> {
-    const { availableQuestions, contextCuestion, session } = data;
-    console.log('getDataSetQuestions: ', session.sessionUuid);
-
+  public async getDataSetQuestions(data: IRequestDataSetQuestion): Promise<SelectedQuestions> {
+    const {
+      availableQuestions,
+      contextCuestion,
+      session
+    } = data;
     let questions: string = '';
     availableQuestions.forEach((i: any) => {
       questions = `${questions},${i}`;
     });
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
-        role: 'user',
+        role: 'system',
         content: this._langContent
           .getCategoryPrompts(session.language)
-          .getDatasetQuestions // dataset questions language auto selected
-          .replace('{{questions}}', questions)
-          .replace('{{contextCuestion}}', contextCuestion),
+          .getDatasetQuestions
+          .replace('{{questions}}', questions),
+      },
+      {
+        role: 'user',
+        content: contextCuestion.toString(),
       },
     ];
-    const response: any = await this._openAiChatCompletion.openAiChatCompletion(
-      {
+    const response: CreateChatCompletionResponse =
+      await this._openAiChatCompletion.openAiChatCompletion({
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel!,
         session,
-      }
-    );
-    const responseProcessed: string = response.choices[0].message.content;
-    return this.analyseResponseQuestion(responseProcessed, availableQuestions);
+      });
+    const message: string | undefined = response.choices[0].message?.content;
+    let responseProcessed: any;
+    responseProcessed = message;
+    if (message && message.includes('{') && message.includes('}')) {
+      responseProcessed = JSON.parse(message);
+      if (responseProcessed.questions.length === 0) return false;
+      return responseProcessed.questions;
+    }
+
+    return this.analyzeResponse(responseProcessed);
   }
 
   public async determinateWelcome(data: any): Promise<IContextResponses> {
     const { message, session } = data;
-    console.log('determinateWelcome()', session.sessionUuid);
 
-    const condition: string = this._langContent.getCategoryPrompts(
-      session.language
-    ).isGreeting; // is greeting language auto selected
+    const condition = this._langContent.getCategoryPrompts(session.language)
+    .determinateWelcome
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
+        role: 'system',
+        content: condition
+      },
+      {
         role: 'user',
-        content: this._langContent
-          .getCategoryPrompts(session.language)
-          .determinateWelcome // wellcome language auto selected
-          .replace('{{message}}', message),
+        content: message.toString(),
       },
     ];
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
@@ -63,7 +77,8 @@ export class AICategoryService extends AIConfigService {
         session,
       }
     );
-    const responseProcessed: string = response.choices[0].message.content;
+    let responseProcessed: any = response.choices[0].message.content;
+    
     const result: boolean = this.analyzeResponse(responseProcessed);
     return {
       condition,
@@ -71,63 +86,78 @@ export class AICategoryService extends AIConfigService {
     };
   }
 
+  /**
+   * Determines through the use of AI the category into which a given message or user query fits. 
+   * If not determined, false will be returned as a result.
+   * @param data 
+   * @returns 
+   */
   public async determineCategory(
     data: any
   ): Promise<IDetermineCategoryResponse> {
-    const { categories, message, session } = data;
-    console.log('determineCategory()', session.sessionUuid);
-    let options: string = '';
-    categories.forEach((i: any) => {
-      options = options + `${i}, `;
+    const { categories: categoryList, message, session } = data;
+    let categories: string = '[';
+    categoryList.forEach((i: any) => {
+      categories = categories + `"${i}", `;
     });
+    categories += ']';
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'user',
         content: this._langContent
           .getCategoryPrompts(session.language)
-          .determineCategory // category language auto selected
-          .replace('{{options}}', options)
-          .replace('{{message}}', message),
+          .determineCategory
+          .replace('{{categories}}', categories)
+          .replace('{{question}}', message)
       },
     ];
-    const response: any = await this._openAiChatCompletion.openAiChatCompletion(
-      {
+    const response: CreateChatCompletionResponse =
+      await this._openAiChatCompletion.openAiChatCompletion({
         messagesToSend,
         model: session.sessionAiModel,
         session,
-      }
-    );
-    const responseProcessed: string = response.choices[0].message.content;
-    return this.analyzeResponseCategory(responseProcessed, categories);
+      });
+    let content: any = response.choices[0].message?.content;
+
+    return this.analyzeResponseCategory(content, categoryList)
   }
 
-  private analyseResponseQuestion(
-    response: string,
-    questionArray: string[]
-  ): boolean | string[] {
-    const falseRegex = /\bfalse\b/i;
-    const allRegex = /\b(all|todas)\b/i;
-    if (falseRegex.test(response)) {
-      return false;
-    } else if (allRegex.test(response)) {
-      return questionArray;
-    } else {
-      let matchedQuestions: string[] = [];
-      for (let i = 0; i < questionArray.length; i++) {
-        let questionRegex = new RegExp('\\b' + questionArray[i] + '\\b', 'i');
-        if (questionRegex.test(response)) {
-          matchedQuestions.push(questionArray[i]);
-        }
+  public async determineLanguage(data: any): Promise<string | boolean> {
+    const {message, session} = data;
+    const messagesToSend: ChatCompletionRequestMessage[] = [
+      {
+        role: 'user',
+        content: this._langContent
+          .getCategoryPrompts(session.language)
+          .determineLanguage
+          .replace('{{text}}', message),
       }
-      return matchedQuestions;
-    }
+    ];
+    const response: CreateChatCompletionResponse =
+      await this._openAiChatCompletion.openAiChatCompletion({
+        messagesToSend,
+        model: session.sessionAiModel,
+        session,
+      });
+      let content: any = response.choices[0].message?.content;
+      console.log({userLanguage: content})
+      const isLanguage = this.analyzeResponse(content)
+      if(!isLanguage) return false
+      return content
   }
 
+  /**
+   * Analyze the AI response to find the exact category found in the actual category listing. 
+   * If it does not match, false is returned.
+   * @param content Ai content response
+   * @param categories list of categories available
+   * @returns IDetermineCategoryResponse
+   */
   private analyzeResponseCategory(
     content: string,
     categories: string[]
   ): IDetermineCategoryResponse {
-    const hasFalse: boolean = /false/i.test(content);
+    const hasFalse: boolean = /false|falso/i.test(content);
     if (hasFalse) {
       return {
         success: !hasFalse,

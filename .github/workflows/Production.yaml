@@ -13,65 +13,64 @@ env:
   TASK_DEFINITION_FAMILY: dupin-ai-prod
   CONTAINER_NAME: dupin-ai-prod
 jobs:
-
   build:
     name: Build
     runs-on: ubuntu-latest
     outputs:
       image: ${{ steps.build-image.outputs.image }}
     steps:
-    - name: Checkout
-      uses: actions/checkout@v3
+      - name: Checkout
+        uses: actions/checkout@v3
 
-    - name: Get current package version
-      uses: martinbeentjes/npm-get-version-action@v1.2.3
-      id: package-version
-    - name: Create Git Tag
-      uses: actions/github-script@v6
-      env:
-        TAG: v${{ steps.package-version.outputs.current-version}}
-        SUFFIX: -dupin-ai-prod
-      with:
-        github-token: ${{ github.token }}
-        script: |
-          const {TAG, SUFFIX} = process.env
-          await github.rest.git.createRef({
-            owner: context.repo.owner,
-            repo: context.repo.repo,
-            ref: `refs/tags/${TAG}${SUFFIX}`,
-            sha: context.sha
-          })
+      - name: Get current package version
+        uses: martinbeentjes/npm-get-version-action@v1.2.3
+        id: package-version
+      - name: Create Git Tag
+        uses: actions/github-script@v6
+        env:
+          TAG: v${{ steps.package-version.outputs.current-version}}
+          SUFFIX: -dupin-ai-prod
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            const {TAG, SUFFIX} = process.env
+            await github.rest.git.createRef({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              ref: `refs/tags/${TAG}${SUFFIX}`,
+              sha: context.sha
+            })
 
-    - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v1
-      with:
-        aws-access-key-id: ${{ secrets.PRODUCTION_AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.PRODUCTION_AWS_SECRET_ACCESS_KEY }}
-        role-to-assume: ${{ secrets.PRODUCTION_AWS_ROLE_TO_ASSUME }}
-        role-external-id: ${{ secrets.PRODUCTION_AWS_ROLE_EXTERNAL_ID }}
-        role-duration-seconds: 1200
-        role-session-name: build-${{ env.PRODUCTION_ECR_REPOSITORY }}-${{ env.ENVIRONMENT }}
-        aws-region: ${{ env.AWS_REGION }}
-        mask-aws-account-id: 'no'
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v1
+        with:
+          aws-access-key-id: ${{ secrets.PRODUCTION_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.PRODUCTION_AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ secrets.PRODUCTION_AWS_ROLE_TO_ASSUME }}
+          role-external-id: ${{ secrets.PRODUCTION_AWS_ROLE_EXTERNAL_ID }}
+          role-duration-seconds: 1200
+          role-session-name: build-${{ env.PRODUCTION_ECR_REPOSITORY }}-${{ env.ENVIRONMENT }}
+          aws-region: ${{ env.AWS_REGION }}
+          mask-aws-account-id: 'no'
 
-    - name: Login to Amazon ECR
-      id: login-ecr
-      run: |
-        aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin ${{ secrets.SHARED_AWS_ECR_DOMAIN }}
+      - name: Login to Amazon ECR
+        id: login-ecr
+        run: |
+          aws ecr get-login-password --region ${{ env.AWS_REGION }} | docker login --username AWS --password-stdin ${{ secrets.SHARED_AWS_ECR_DOMAIN }}
 
-    - name: Build, tag, and push image to Amazon ECR
-      id: build-image
-      env:
-        ECR_REGISTRY: ${{ secrets.SHARED_AWS_ECR_DOMAIN }}
-        IMAGE_TAG: v${{ steps.package-version.outputs.current-version}}
-      run: |
-        # Build a docker container and
-        # push it to ECR so that it can
-        # be deployed to ECS.
-        docker build --build-arg NPM_TOKEN=${{ secrets.NPM_TOKEN }} -t $ECR_REGISTRY/${{ env.PRODUCTION_ECR_REPOSITORY }}:$IMAGE_TAG -t $ECR_REGISTRY/${{ env.PRODUCTION_ECR_REPOSITORY }}:latest -f Dockerfile.prod .
-        docker push $ECR_REGISTRY/${{ env.PRODUCTION_ECR_REPOSITORY }} --all-tags
-        echo "::set-output name=image::${{ env.PRODUCTION_ECR_REPOSITORY }}:$IMAGE_TAG"
-  
+      - name: Build, tag, and push image to Amazon ECR
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ secrets.SHARED_AWS_ECR_DOMAIN }}
+          IMAGE_TAG: v${{ steps.package-version.outputs.current-version}}
+        run: |
+          # Build a docker container and
+          # push it to ECR so that it can
+          # be deployed to ECS.
+          docker build --build-arg NPM_TOKEN=${{ secrets.NPM_TOKEN }} -t $ECR_REGISTRY/${{ env.PRODUCTION_ECR_REPOSITORY }}:$IMAGE_TAG -t $ECR_REGISTRY/${{ env.PRODUCTION_ECR_REPOSITORY }}:latest -f Dockerfile.prod .
+          docker push $ECR_REGISTRY/${{ env.PRODUCTION_ECR_REPOSITORY }} --all-tags
+          echo "::set-output name=image::${{ env.PRODUCTION_ECR_REPOSITORY }}:$IMAGE_TAG"
+
   deploy:
     name: Deploy
     needs: build
@@ -80,36 +79,36 @@ jobs:
       name: Production
       url: https://ai.dupin.app/api/health
     steps:
-    - name: Checkout
-      uses: actions/checkout@v2
+      - name: Checkout
+        uses: actions/checkout@v2
 
-    - name: Configure AWS credentials
-      uses: aws-actions/configure-aws-credentials@v1
-      with:
-        aws-access-key-id: ${{ secrets.PRODUCTION_AWS_ACCESS_KEY_ID }}
-        aws-secret-access-key: ${{ secrets.PRODUCTION_AWS_SECRET_ACCESS_KEY }}
-        role-to-assume: ${{ secrets.PRODUCTION_AWS_ROLE_TO_ASSUME }}
-        role-external-id: ${{ secrets.PRODUCTION_AWS_ROLE_EXTERNAL_ID }}
-        role-duration-seconds: 1200
-        role-session-name: deploy-${{ env.PRODUCTION_ECR_REPOSITORY }}-${{ env.ENVIRONMENT }}
-        aws-region: ${{ env.AWS_REGION }}
-    
-    - name: Download task definition
-      run: |
-        aws ecs describe-task-definition --task-definition ${{ env.TASK_DEFINITION_FAMILY }} --query taskDefinition > task-definition.json
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v1
+        with:
+          aws-access-key-id: ${{ secrets.PRODUCTION_AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.PRODUCTION_AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ secrets.PRODUCTION_AWS_ROLE_TO_ASSUME }}
+          role-external-id: ${{ secrets.PRODUCTION_AWS_ROLE_EXTERNAL_ID }}
+          role-duration-seconds: 1200
+          role-session-name: deploy-${{ env.PRODUCTION_ECR_REPOSITORY }}-${{ env.ENVIRONMENT }}
+          aws-region: ${{ env.AWS_REGION }}
 
-    - name: Fill in the new image ID in the Amazon ECS task definition
-      id: task-def
-      uses: aws-actions/amazon-ecs-render-task-definition@v1
-      with:
-        task-definition: task-definition.json
-        container-name: ${{ env.CONTAINER_NAME }}
-        image: ${{ secrets.SHARED_AWS_ECR_DOMAIN }}/${{ needs.build.outputs.image }}
-        
-    - name: Deploy Amazon ECS task definition
-      uses: aws-actions/amazon-ecs-deploy-task-definition@v1
-      with:
-        task-definition: ${{ steps.task-def.outputs.task-definition }}
-        service: ${{ env.ECS_SERVICE }}
-        cluster: ${{ env.ECS_CLUSTER }}
-        wait-for-service-stability: true
+      - name: Download task definition
+        run: |
+          aws ecs describe-task-definition --task-definition ${{ env.TASK_DEFINITION_FAMILY }} --query taskDefinition > task-definition.json
+
+      - name: Fill in the new image ID in the Amazon ECS task definition
+        id: task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-definition.json
+          container-name: ${{ env.CONTAINER_NAME }}
+          image: ${{ secrets.SHARED_AWS_ECR_DOMAIN }}/${{ needs.build.outputs.image }}
+
+      - name: Deploy Amazon ECS task definition
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v1
+        with:
+          task-definition: ${{ steps.task-def.outputs.task-definition }}
+          service: ${{ env.ECS_SERVICE }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true

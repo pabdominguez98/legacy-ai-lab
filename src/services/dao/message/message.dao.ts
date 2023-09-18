@@ -26,10 +26,7 @@ export class MessageDAO {
         .skip(offset)
         .limit(limit)
         .lean();
-      const totalCount: number = await MessageModel.countDocuments({
-        conversationUuid,
-        fromMe: false,
-      });
+      const totalCount: number = data.length;
       const totalPages: number = Math.floor(totalCount / limit);
       return {
         success: true,
@@ -46,17 +43,14 @@ export class MessageDAO {
     const data: Document<IMessage>[] = await MessageModel.find({
       conversationUuid,
       fromMe: false,
-      _id: { $gt: lastAIMessage._id }, // Solo considerar los mensajes con un _id mayor que el _id del lastAIMessage
+      _id: { $gt: lastAIMessage._id },
     })
       .sort({ _id: -1 })
       .skip(offset)
       .limit(limit)
       .lean();
-    const totalCount: number = await MessageModel.countDocuments({
-      conversationUuid,
-      fromMe: false,
-      _id: { $gt: lastAIMessage._id }, // Contar solo los mensajes con un _id mayor que el _id del lastAIMessage
-    });
+
+    const totalCount: number = data.length;
     const totalPages: number = Math.floor(totalCount / limit);
     return {
       success: true,
@@ -82,9 +76,7 @@ export class MessageDAO {
       .skip(offset)
       .limit(limit)
       .lean();
-    const totalCount: number = await MessageModel.countDocuments({
-      conversationUuid,
-    });
+    const totalCount: number = data.length;
     const totalPages: number = Math.floor(totalCount / limit);
     return {
       success: true,

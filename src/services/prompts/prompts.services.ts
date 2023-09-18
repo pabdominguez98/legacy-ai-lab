@@ -1,5 +1,3 @@
-// Obtain prompts in the correct language
-
 import {
   enCatLocal,
   esCatLocal,

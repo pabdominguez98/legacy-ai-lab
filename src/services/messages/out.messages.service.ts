@@ -46,6 +46,7 @@ export class MessagesOutService {
       content: aiResponse.data,
       mediaUrl: null,
       mimeType: MessageTypes.TEXT,
+      filename: null,
       from: lastMessage.to,
       fromMe: true,
       to: lastMessage.from || '',
@@ -57,7 +58,7 @@ export class MessagesOutService {
     };
   }
 
-  private async getLastCustomerMessage(
+  public async getLastCustomerMessage(
     conversationUuid: string
   ): Promise<IMessage> {
     const data: IMessage[] = await MessageModel.find({

@@ -6,4 +6,9 @@ export interface IAIChatController {
     res: Response,
     next: NextFunction
   ): Promise<void>;
+  generateReplyResponse(
+    req: Request | any,
+    res: Response,
+    next: NextFunction
+  ): Promise<void>;
 }
