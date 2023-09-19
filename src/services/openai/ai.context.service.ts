@@ -48,11 +48,16 @@ export class AIContextService extends AIConfigService {
         role: 'system',
         content: instruction,
       },
-      ...conversationDataSet,
       {
         role: 'assistant',
-        content: condition.replace('{{language}}', userLanguage).replace('{{companyMetadataString}}', companyMetadataString,)
-      },
+        content: condition
+          .replace('{{language}}', userLanguage)
+          .replace('{{companyMetadataString}}', companyMetadataString)
+          .replace('{{message}}', conversationDataSet[conversationDataSet.length - 1].content)
+          .replace('{{history}}', conversationDataSet.map((item: ChatCompletionRequestMessage) => {
+            return `${item.role}: ${item.content}`
+          }).join('\n')),
+      }
     ];
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {

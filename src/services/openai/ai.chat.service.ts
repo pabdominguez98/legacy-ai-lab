@@ -7,6 +7,8 @@ import {
   IContextResponses,
   IDetermineCategoryResponse,
   IGeneratedResponse,
+  IIAResponse,
+  AI_MESSAGE_ACTION_TYPE,
   SelectedQuestions,
 } from './ai.interfaces';
 import { MessageDAO } from '../dao/message/message.dao';
@@ -57,6 +59,7 @@ export class AIChatService {
         success: false,
         data: 'null',
         score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
       };
     }
     if (
@@ -68,6 +71,7 @@ export class AIChatService {
         data: 'null',
         score: 0,
         currentWaiterError: true,
+        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
       };
     }
     if (!!!actualSession.categoryUuid) {
@@ -106,6 +110,7 @@ export class AIChatService {
         success: false,
         data: 'null',
         score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
       };
     }
     console.log('Se comienza validando si existe categoria.')
@@ -133,6 +138,7 @@ export class AIChatService {
             success: false,
             data: 'No category found',
             score: 0,
+            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
           }
         }
         console.log('El mensaje del usuario es un saludo... Pidiendo a la IA que salude...')
@@ -152,7 +158,7 @@ export class AIChatService {
         return {
           success: true,
           data: iaWelcomeResponse.response,
-          score: 10,
+          score: 10
         };
       }
       console.log('Se valido la categoria ok.')
@@ -188,6 +194,7 @@ export class AIChatService {
           data: iaWelcomeResponse.response,
           currentWaiterError: false,
           score: 10,
+          type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION
         }
       );
       console.log('Se envio mensaje a travez de la cola de rabbit: ', iaWelcomeResponse.response)
@@ -207,6 +214,7 @@ export class AIChatService {
         success: false,
         data: 'Wrong category',
         score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
       };
     }
     const conversationData: IConversation | null =
@@ -220,6 +228,7 @@ export class AIChatService {
         success: false,
         data: 'null',
         score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
       };
     }
     const companyName: string = conversationData.company?.name;
@@ -292,6 +301,7 @@ export class AIChatService {
           success: false,
           data: 'Non available',
           score: 0,
+          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
         };
       }
       const getMoreBasedMetadataAnswers: IAIContext[] =
@@ -323,17 +333,14 @@ export class AIChatService {
       );
       console.info('CAN BE SENT: ', responseAnalysis);
       if (!!responseAnalysis) {
-        return {
-          success: true,
-          data: finalResponse.response,
-          score: 10,
-        };
+        return await this.createFinalMessageResponse(finalResponse.response.toString())
       }
 
       return {
         success: false,
         data: 'Non available but with heritage',
         score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
       };
     }
     if (Array.isArray(contextsUuids)) {
@@ -372,17 +379,48 @@ export class AIChatService {
     );
     console.info('CAN BE SENT: ', responseAnalysis);
     if (!!responseAnalysis) {
-      return {
-        success: true,
-        data: finalResponse.response.toString(),
-        score: 0,
-      };
+      return await this.createFinalMessageResponse(finalResponse.response.toString())
     }
     return {
       success: false,
       data: 'Could not process the request',
       score: 0,
+      type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
     };
+  }
+
+  private async createFinalMessageResponse (content: string): Promise<IGeneratedResponse>{
+    try {
+      const message: IIAResponse = JSON.parse(content);
+      if(!message.response && !message.goodbyeResponse) {
+        return {
+          success: false,
+          data: 'Non available',
+          score: 0,
+          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+        };
+      }
+      if(message.goodbyeResponse) {
+        return {
+          success: true,
+          data: message.goodbyeResponse,
+          score: 10,
+          type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
+        };
+      } 
+      return {
+        success: true,
+        data: message.response,
+        score: 10
+      }; 
+    } catch (error) {
+      return {
+        success: false,
+        data: 'Parsing error message',
+        score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+      };
+    }
   }
 
   private async genericRetryMethod<T>(

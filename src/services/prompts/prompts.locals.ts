@@ -38,8 +38,16 @@ export const enConLocal: ContextPromptLocal = {
 
 
 export const enChatLocal: ChatPromptLocal = {
-  postProcessInstruction: `I will respond in {{language}}, and the response must be within this context:
-  Context: """{{companyMetadataString}}"""\n If I cannot answer it, I will respond with only the word 'False.';`,
+  postProcessInstruction: `I am allowed to respond in {{language}} to the message: "{{message}}" based solely on the following contexts:
+  Context: """{{companyMetadataString}}"""\n
+  Conversation_history: """{{history}}"""\n
+  I will respond strictly with a JSON object with the properties goodbyeResponse: string, response: string.
+  I should treat the JSON as if it were a form.
+  goodbyeResponse: If the user has thanked me for the response or bid me farewell, a farewell message will go here, or it will be null.
+  response: If the response can be found in the context or conversation, it will go here, or it will be null.
+  In the case that it is not a farewell or the response is not found in the contexts, I will respond with the response property set to false.
+  JSON Response: \n
+  `,
 };
 
 
@@ -75,6 +83,14 @@ export const esConLocal: ContextPromptLocal = {
 };
 
 export const esChatLocal: ChatPromptLocal = {
-  postProcessInstruction: `Respondere en {{language}} y la respuesta debe estar en este contexto:
-  Context: """{{companyMetadataString}}"""\n Si no le puedo responder, responderé solo la palabra 'False';`,
+  postProcessInstruction: `Tengo permitido responder en {{language}}, al mensaje: "{{message}}" basado solo en los siguientes contextos:
+  Context: """{{companyMetadataString}}"""\n
+  Conversation_history: """{{history}}"""\n
+  Voy a responder estrictamente con un objeto JSON con las propiedades goodbyeResponse :string, response:string.
+  Debo tratar el json como si de un formulario se tratase.
+  goodbyeResponse: si el usuario me ha agradecido por la respuesta o me ha despedido, aqui ira un mensaje despindiendome o null.
+  response: Si la respuesta la puedo encontrar en el contexto o conversacion aqui ira la misma o ira null.
+  En el caso que no sea una despedida o no se encuentre la respuesta en los contextos, respondere con la propiedad response en false.
+  JSON Response: \n
+  `,
 };

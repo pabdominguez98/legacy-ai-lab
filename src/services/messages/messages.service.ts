@@ -26,17 +26,16 @@ export class MessagesService {
         return;
       }
       if (!!!response.success) {
-        callback({
-          ...response,
-          conversationUuid: conversation.conversationUuid,
-        });
+        const { type, ...rest } = response;
+        const message = {...rest, conversationUuid: conversation.conversationUuid }
+        callback(message, type);
         return;
       }
       const messageToSend: IMessage | any = await this.messageFactory(
         conversation.conversationUuid,
         response
       );
-      callback(messageToSend);
+      callback(messageToSend, response.type);
     } catch (err: any) {
       callback({
         success: false,
