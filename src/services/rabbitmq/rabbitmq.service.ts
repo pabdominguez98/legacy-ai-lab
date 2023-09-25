@@ -1,7 +1,7 @@
 import amqp from 'amqplib';
 import { MessagesService } from '../messages/messages.service';
 import { IMessage } from '@dupin/mongoose';
-import { AI_MESSAGE_ACTION_TYPE } from '../openai/ai.interfaces';
+import { AI_MESSAGE_ACTION_TYPE } from '@dupin/dupin-knex';
 
 export class RabbitMQService {
   public channel!: amqp.Channel;
@@ -56,7 +56,7 @@ export class RabbitMQService {
               conversationUuid: JSON.parse(msg.content.toString())
                 .conversationUuid,
             };
-            this.sendMessage(sendError);
+            this.sendMessage(sendError, AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
           }
           this.channel.ack(msg);
         }
@@ -77,12 +77,12 @@ export class RabbitMQService {
     return this._initPromise;
   }
 
-  public async sendMessage(message: IMessage, type?: AI_MESSAGE_ACTION_TYPE) {
+  public async sendMessage(message: IMessage, type: AI_MESSAGE_ACTION_TYPE) {
     return this.channel.sendToQueue(
       this.queueOut,
       Buffer.from(JSON.stringify(message)),
       {
-        type: type || AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION
+        type: type,
       }
     );
   }

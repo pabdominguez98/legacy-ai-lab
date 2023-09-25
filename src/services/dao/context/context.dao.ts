@@ -12,7 +12,7 @@ export class ContextDAO {
       {
         contextUuid: { $in: contextUuids },
       },
-      { _id: 0, answer: 1 }
+      { _id: 0, answer: 1, question: 1 }
     ).lean();
   }
 
@@ -25,7 +25,7 @@ export class ContextDAO {
         categoryUuid,
         question: { $in: questions },
       },
-      { _id: 0, answer: 1, contextUuid: 1 }
+      { _id: 0, answer: 1, contextUuid: 1, hasFile: 1, filename: 1, fileUrl: 1, mimeType: 1 }
     ).lean();
   }
 

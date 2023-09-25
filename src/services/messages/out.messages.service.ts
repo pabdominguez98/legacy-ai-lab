@@ -25,7 +25,7 @@ export class MessagesOutService {
       conversation.conversationUuid,
       response
     );
-    _rabbitService.sendMessage(messageToSend);
+    _rabbitService.sendMessage(messageToSend, response.type);
   }
 
   private async messageFactory(

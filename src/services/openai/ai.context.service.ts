@@ -17,7 +17,7 @@ export class AIContextService extends AIConfigService {
     const condition: string = this._langContent
       .getConPrompts(session.language)
       .getAwaitAgentResponse
-      .replace('{{companyName}}', companyName)
+      .replace(/{{companyName}}/g, companyName)
     const messagesToSend: ChatCompletionRequestMessage[] = [
       {
         role: 'user',
@@ -49,12 +49,12 @@ export class AIContextService extends AIConfigService {
         content: instruction,
       },
       {
-        role: 'assistant',
+        role: 'user',
         content: condition
-          .replace('{{language}}', userLanguage)
-          .replace('{{companyMetadataString}}', companyMetadataString)
-          .replace('{{message}}', conversationDataSet[conversationDataSet.length - 1].content)
-          .replace('{{history}}', conversationDataSet.map((item: ChatCompletionRequestMessage) => {
+          .replace(/{{language}}/g, userLanguage)
+          .replace(/{{companyMetadataString}}/g, companyMetadataString)
+          .replace(/{{message}}/g, conversationDataSet[conversationDataSet.length - 1].content)
+          .replace(/{{history}}/g, conversationDataSet.map((item: ChatCompletionRequestMessage) => {
             return `${item.role}: ${item.content}`
           }).join('\n')),
       }
@@ -81,9 +81,9 @@ export class AIContextService extends AIConfigService {
         content: this._langContent
           .getConPrompts(session.language)
           .getWelcomeMessage_system
-          .replace('{{companyName}}', companyName)
-          .replace('{{agentName}}', agentName)
-          .replace('{{message}}', message),
+          .replace(/{{companyName}}/g, companyName)
+          .replace(/{{agentName}}/g, agentName)
+          .replace(/{{message}}/g, message),
       }
     ];
     const response: CreateChatCompletionResponse = await this._openAiChatCompletion.openAiChatCompletion(
@@ -111,9 +111,9 @@ export class AIContextService extends AIConfigService {
         content: this._langContent
           .getConPrompts(session.language)
           .getWelcomeMessageWithCategory
-          .replace('{{companyName}}', companyName)
-          .replace('{{agentName}}', agentName)
-          .replace('{{language}}', language),
+          .replace(/{{companyName}}/g, companyName)
+          .replace(/{{agentName}}/g, agentName)
+          .replace(/{{language}}/g, language),
       }
     ];
     const response: CreateChatCompletionResponse = await this._openAiChatCompletion.openAiChatCompletion(

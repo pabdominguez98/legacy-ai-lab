@@ -3,6 +3,7 @@ export interface CategoriesPromptLocal {
   determinateWelcome: string;
   determineCategory: string;
   determineLanguage: string;
+  determinateGoodbye: string;
 }
 
 export interface ContextPromptLocal {

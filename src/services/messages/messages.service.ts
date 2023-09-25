@@ -2,6 +2,7 @@ import { IMessage, MessageModel, MessageTypes } from '@dupin/mongoose';
 import { AIChatService } from '../openai/ai.chat.service';
 import { IGeneratedResponse } from '../openai/ai.interfaces';
 import { IConversationExtended } from './messages.interfaces';
+import { AI_MESSAGE_ACTION_TYPE } from '@dupin/dupin-knex';
 
 export class MessagesService {
   private _aiChatService: AIChatService = new AIChatService();
@@ -35,6 +36,7 @@ export class MessagesService {
         conversation.conversationUuid,
         response
       );
+      console.log({messageToSend})
       callback(messageToSend, response.type);
     } catch (err: any) {
       callback({
@@ -42,7 +44,7 @@ export class MessagesService {
         data: null,
         score: 0,
         conversationUuid: conversation.conversationUuid,
-      });
+      }, AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION);
     }
   }
 
@@ -62,9 +64,9 @@ export class MessagesService {
       conversationUuid,
       channel: lastMessage.channel,
       content: aiResponse.data,
-      mediaUrl: null,
-      mimeType: MessageTypes.TEXT,
-      filename: null,
+      mediaUrl: aiResponse.file?.fileUrl || null,
+      mimeType: aiResponse.file?.mimeType || MessageTypes.TEXT,
+      filename: aiResponse.file?.fileName || null,
       from: lastMessage.to,
       fromMe: true,
       to: lastMessage.from || '',

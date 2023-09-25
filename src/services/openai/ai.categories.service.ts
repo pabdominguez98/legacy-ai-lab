@@ -6,6 +6,7 @@ import { AIConfigService } from './ai.config.service';
 import { IContextResponses, IDetermineCategoryResponse, IRequestDataSetQuestion, SelectedQuestions } from './ai.interfaces';
 import { PromptService } from '../prompts/prompts.services';
 import { AiChatCompletion } from './ai.chat.completion.service';
+import { IAISession } from '@dupin/mongoose';
 
 export class AICategoryService extends AIConfigService {
   private _langContent: PromptService = new PromptService();
@@ -30,7 +31,7 @@ export class AICategoryService extends AIConfigService {
         content: this._langContent
           .getCategoryPrompts(session.language)
           .getDatasetQuestions
-          .replace('{{questions}}', questions),
+          .replace(/{{questions}}/g, questions),
       },
       {
         role: 'user',
@@ -107,8 +108,8 @@ export class AICategoryService extends AIConfigService {
         content: this._langContent
           .getCategoryPrompts(session.language)
           .determineCategory
-          .replace('{{categories}}', categories)
-          .replace('{{question}}', message)
+          .replace(/{{categories}}/g, categories)
+          .replace(/{{question}}/g, message)
       },
     ];
     const response: CreateChatCompletionResponse =
@@ -130,7 +131,7 @@ export class AICategoryService extends AIConfigService {
         content: this._langContent
           .getCategoryPrompts(session.language)
           .determineLanguage
-          .replace('{{text}}', message),
+          .replace(/{{text}}/g, message),
       }
     ];
     const response: CreateChatCompletionResponse =
@@ -143,6 +144,31 @@ export class AICategoryService extends AIConfigService {
       console.log({userLanguage: content})
       const isLanguage = this.analyzeResponse(content)
       if(!isLanguage) return false
+      return content
+  }
+
+  public async determinateGoodbye(data: any): Promise<string | boolean> {
+    const {message, session, language}: {message: string, session: IAISession, language: string} = data;
+    const messagesToSend: ChatCompletionRequestMessage[] = [
+      {
+        role: 'user',
+        content: this._langContent
+          .getCategoryPrompts(session.language)
+          .determinateGoodbye
+          .replace(/{{text}}/g, message)
+          .replace(/{{language}}/g, language)
+      }
+    ];
+    const response: CreateChatCompletionResponse =
+      await this._openAiChatCompletion.openAiChatCompletion({
+        messagesToSend,
+        model: session.sessionAiModel!,
+        session,
+      });
+      let content: any = response.choices[0].message?.content;
+      console.log({goodbyeResponse: content})
+      const isGoodbye = this.analyzeResponse(content)
+      if(!!!isGoodbye) return false
       return content
   }
 

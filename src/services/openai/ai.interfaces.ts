@@ -1,18 +1,21 @@
-import { IAISession } from "@dupin/mongoose";
+import { AI_MESSAGE_ACTION_TYPE } from "@dupin/dupin-knex";
+import { IAISession, MessageTypes } from "@dupin/mongoose";
 import { ChatCompletionRequestMessage } from "openai";
 
-export enum AI_MESSAGE_ACTION_TYPE {
-  CLOSE_CONVERSATION = 'CLOSE_CONVERSATION',
-  CONTINUE_CONVERSATION = 'CONTINUE_CONVERSATION',
-  DECOUPLE_CONVERSATION = 'DECOUPLE_CONVERSATION'
-}
 
+export type IAIFileContextProps = {
+  hasFile: boolean | null,
+  fileUrl: string | null,
+  fileName: string | null,
+  mimeType: MessageTypes | null
+}
 export interface IGeneratedResponse {
   success: boolean;
   data: string | boolean | any;
   score: number;
   currentWaiterError?: boolean;
-  type?: AI_MESSAGE_ACTION_TYPE
+  type: AI_MESSAGE_ACTION_TYPE
+  file?: IAIFileContextProps
 }
 
 export interface IIAResponse {

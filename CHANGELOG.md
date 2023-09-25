@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.3.0] - 2023-09-22
+
+- Now AI can send context response with files.❗It is still in alpha phase, which may cause it to not send the requested file or to send it more than once in the conversation.
+- Type prop force to be a required prop on the IGeneratedResponse interface.
+- New prompt to determine if is a farewell message or not.
+- The .replace methods on replace string prompts are now globally replaced in the prompt through regex.
+- Prompt improvements.
+
+### Added
+
+## [0.2.0] - 2023-09-19
+
+- Now, the AI bids farewell according to the user's message type and the conversation context.
+- Based on the AI's response, a 'type' is associated with the RabbitMQ message to determine when the conversation should be closed or detached from the socket service.
+
+### Added
+
 ## [0.1.0] - 2023-09-18
 
 - Achieved language matching for AI responses to the user's language.

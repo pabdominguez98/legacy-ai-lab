@@ -1,14 +1,13 @@
 import { SessionDAO } from '../dao/session/session.dao';
 import { Document } from 'mongoose';
 import { AICategoryService } from './ai.categories.service';
-import { IAICategory, IAIContext, IAISession, IMessage } from '@dupin/mongoose';
-import { IConversation } from '@dupin/dupin-knex';
+import { IAICategory, IAIContext, IAISession, IMessage, MessageTypes } from '@dupin/mongoose';
+import { AI_MESSAGE_ACTION_TYPE, IConversation } from '@dupin/dupin-knex';
 import {
+  IAIFileContextProps,
   IContextResponses,
   IDetermineCategoryResponse,
   IGeneratedResponse,
-  IIAResponse,
-  AI_MESSAGE_ACTION_TYPE,
   SelectedQuestions,
 } from './ai.interfaces';
 import { MessageDAO } from '../dao/message/message.dao';
@@ -23,6 +22,8 @@ import { ContextDAO } from '../dao/context/context.dao';
 import { CategoryDAO } from '../dao/category/category.dao';
 import { PromptService } from '../prompts/prompts.services';
 import { MessagesOutService } from '../messages/out.messages.service';
+
+
 
 export class AIChatService {
   private _langContent: PromptService = new PromptService();
@@ -44,8 +45,8 @@ export class AIChatService {
    * Triggers from a conversation and company data the reactor ai response request.
    * @param conversationUuid Id of the current active conversation
    * @param companyUuid Id of the company that conversation belongs
-   * @param currentWaiter 
-   * @returns 
+   * @param currentWaiter
+   * @returns
    */
   public async generateResponse(
     conversationUuid: string,
@@ -55,23 +56,25 @@ export class AIChatService {
     const actualSession: Document<IAISession> | null | any =
       await this._sessionDAO.getByConversationUuid(conversationUuid);
     if (!!!actualSession) {
+      console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
       return {
         success: false,
         data: 'null',
         score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
+        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION,
       };
     }
     if (
       actualSession.currentWaiter !== currentWaiter &&
       this.CURRENT_WAITER_BLOCK
     ) {
+      console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
       return {
         success: false,
         data: 'null',
         score: 0,
         currentWaiterError: true,
-        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
+        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION,
       };
     }
     if (!!!actualSession.categoryUuid) {
@@ -85,12 +88,12 @@ export class AIChatService {
   }
 
   /**
-   * It takes care of getting a welcome message for the user in case the conversation 
+   * It takes care of getting a welcome message for the user in case the conversation
    * has not started and determines a category for the conversation.
    * @param conversationUuid Id of the current active conversation
    * @param companyUuid Id of the company that conversation belongs
-   * @param session 
-   * @returns 
+   * @param session
+   * @returns
    */
   private async processResponseWithoutSession(
     conversationUuid: string,
@@ -110,80 +113,109 @@ export class AIChatService {
         success: false,
         data: 'null',
         score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
       };
     }
-    console.log('Se comienza validando si existe categoria.')
-    const messagesOrdered = await this.getLastCustomerOrderedMessages(conversationUuid);
-    const listCategories = await this._categoryDAO.getCompanyCategories(companyUuid);
-    const categoryKeywords = await this.getCategoryKeywords(listCategories.data);
+    console.log('Se comienza validando si existe categoria.');
+    const messagesOrdered = await this.getLastCustomerOrderedMessages(
+      conversationUuid
+    );
+    const listCategories = await this._categoryDAO.getCompanyCategories(
+      companyUuid
+    );
+    const categoryKeywords = await this.getCategoryKeywords(
+      listCategories.data
+    );
     const category: IDetermineCategoryResponse = await this.determineCategory(
       session,
       categoryKeywords,
       messagesOrdered
     );
-    await this.updateSessionCategory(session, listCategories, category.category)
+    await this.updateSessionCategory(
+      session,
+      listCategories,
+      category.category
+    );
     if (!session.isWelcomed) {
-      console.log('La conversacion no se ha dado la bienvenida')
+      console.log('La conversacion no se ha dado la bienvenida');
 
-      await this._sessionDAO.update(session.sessionUuid, { isWelcomed: true })
-      console.log('Se actualizo la sesion')
-      console.log('Se valida si la categoria es valida.')
+      await this._sessionDAO.update(session.sessionUuid, { isWelcomed: true });
+      console.log('Se actualizo la sesion');
+      console.log('Se valida si la categoria es valida.');
 
       if (!!!category.success || !!!category.category) {
-        console.log('NO SE ENCUENTRA CATEGORIA')
-        const isWelcomeMessage = await this.determinateWelcome(session, messagesOrdered)
+        console.log('NO SE ENCUENTRA CATEGORIA');
+        const isWelcomeMessage = await this.determinateWelcome(
+          session,
+          messagesOrdered
+        );
         if (!!!isWelcomeMessage) {
           return {
             success: false,
             data: 'No category found',
             score: 0,
-            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
-          }
+            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
+          };
         }
-        console.log('El mensaje del usuario es un saludo... Pidiendo a la IA que salude...')
-        const iaWelcomeResponse = await this.genericRetryMethod<IContextResponses>(
-          {
-            agentName: conversationData.company?.aiAgentName,
-            companyName: conversationData.company?.name,
-            message: messagesOrdered,
-            session,
-          },
-          this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
-          15000,
-          5
+        console.log(
+          'El mensaje del usuario es un saludo... Pidiendo a la IA que salude...'
         );
-        
-        console.log('Se envio mensaje a travez de la cola de rabbit: ', iaWelcomeResponse.response)
+        const iaWelcomeResponse =
+          await this.genericRetryMethod<IContextResponses>(
+            {
+              agentName: conversationData.company?.aiAgentName,
+              companyName: conversationData.company?.name,
+              message: messagesOrdered,
+              session,
+            },
+            this._aiContextService.getWelcomeMessage.bind(
+              this._aiContextService
+            ),
+            15000,
+            5
+          );
+
+        console.log(
+          'Se envio mensaje a travez de la cola de rabbit: ',
+          iaWelcomeResponse.response
+        );
         return {
           success: true,
           data: iaWelcomeResponse.response,
-          score: 10
+          score: 10,
+          type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION,
         };
       }
-      console.log('Se valido la categoria ok.')
-      const lastMessage: IMessage = await this._messageOutService.getLastCustomerMessage(conversationUuid)
-      const userQuestionLanguage: string | boolean = await this.genericRetryMethod<string | boolean>(
-        {
-          message: lastMessage.content,
-          session,
-        },
-        this._aiCategoryService.determineLanguage.bind(this._aiCategoryService),
-        15000,
-        5
-      );
-      const iaWelcomeResponse = await this.genericRetryMethod<IContextResponses>(
-        {
-          agentName: conversationData.company?.aiAgentName,
-          companyName: conversationData.company?.name,
-          language: userQuestionLanguage || session.language,
-          session,
-        },
-        this._aiContextService.getWelcomeMessageWithCat.bind(this._aiContextService),
-        15000,
-        5
-      );
-      
+      console.log('Se valido la categoria ok.');
+      const lastMessage: IMessage =
+        await this._messageOutService.getLastCustomerMessage(conversationUuid);
+      const userQuestionLanguage: string | boolean =
+        await this.genericRetryMethod<string | boolean>(
+          {
+            message: lastMessage.content,
+            session,
+          },
+          this._aiCategoryService.determineLanguage.bind(
+            this._aiCategoryService
+          ),
+          15000,
+          5
+        );
+      const iaWelcomeResponse =
+        await this.genericRetryMethod<IContextResponses>(
+          {
+            agentName: conversationData.company?.aiAgentName,
+            companyName: conversationData.company?.name,
+            language: userQuestionLanguage || session.language,
+            session,
+          },
+          this._aiContextService.getWelcomeMessageWithCat.bind(
+            this._aiContextService
+          ),
+          15000,
+          5
+        );
+
       this._messageOutService.processIncomingMessage(
         {
           ...conversationData,
@@ -194,12 +226,51 @@ export class AIChatService {
           data: iaWelcomeResponse.response,
           currentWaiterError: false,
           score: 10,
-          type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION
+          type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION,
         }
       );
-      console.log('Se envio mensaje a travez de la cola de rabbit: ', iaWelcomeResponse.response)
+      console.log(
+        'Se envio mensaje a travez de la cola de rabbit: ',
+        iaWelcomeResponse.response
+      );
     }
-    console.log('La conversacion ya se ha dado la bienvenida')
+    console.log('La conversacion ya se ha dado la bienvenida');
+    if (!!!session.categoryUuid) {
+      const lastMessage = await this._messageOutService.getLastCustomerMessage(
+        conversationUuid
+      );
+      const userQuestionLanguage: any = await this.genericRetryMethod<
+        string | boolean
+      >(
+        {
+          message: lastMessage.content!,
+          session,
+        },
+        this._aiCategoryService.determineLanguage.bind(this._aiCategoryService),
+        15000,
+        5
+      );
+      const isGoodbye = await this.determinateGoodbye(
+        lastMessage.content!,
+        userQuestionLanguage || session.language,
+        session
+      );
+      if (!!isGoodbye) {
+        console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
+        return {
+          success: true,
+          data: isGoodbye,
+          score: 10,
+          type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION,
+        };
+      }
+      return {
+        success: false,
+        data: 'Wrong category',
+        score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
+      };
+    }
 
     return await this.processResponseWithSession(session);
   }
@@ -209,14 +280,7 @@ export class AIChatService {
   ): Promise<IGeneratedResponse> {
     let questionListFromCategory: any = [];
     let companyMetadataString: string = '';
-    if (!!!session.categoryUuid) {
-      return {
-        success: false,
-        data: 'Wrong category',
-        score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
-      };
-    }
+
     const conversationData: IConversation | null =
       await this._conversationDAO.getByUuid(session.conversationUuid);
     if (
@@ -228,9 +292,10 @@ export class AIChatService {
         success: false,
         data: 'null',
         score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
       };
     }
+
     const companyName: string = conversationData.company?.name;
     const agentName: string = conversationData.company?.aiAgentName;
     const getLastMessages: IDataPaginator<Document<IMessage>> =
@@ -253,37 +318,59 @@ export class AIChatService {
     const userQuestion: string =
       generateUserQAndAList[generateUserQAndAList.length - 1].content;
     // console.info({ generateUserQAndAList });
-    const userQuestionLanguage: string | boolean = await this.genericRetryMethod<string | boolean>(
-      {
-        message: userQuestion,
-        session,
-      },
-      this._aiCategoryService.determineLanguage.bind(this._aiCategoryService),
-      15000,
-      5
+    const userQuestionLanguage: string | boolean =
+      await this.genericRetryMethod<string | boolean>(
+        {
+          message: userQuestion,
+          session,
+        },
+        this._aiCategoryService.determineLanguage.bind(this._aiCategoryService),
+        15000,
+        5
+      );
+    const isGoodbye = await this.determinateGoodbye(
+      userQuestion,
+      userQuestionLanguage || session.language,
+      session
     );
+    if (!!isGoodbye) {
+      console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
+      return {
+        success: true,
+        data: isGoodbye,
+        score: 10,
+        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION,
+      };
+    }
     const getQAFromCategory: IDataPaginator<Document<IAIContext>> =
       await this._contextDAO.getQAByCategoryUuid(session.categoryUuid, 0, 10);
     getQAFromCategory.data.forEach((i: any) => {
       questionListFromCategory = [...questionListFromCategory, i.question];
     });
-    let selectedQuestions: any = await this.genericRetryMethod<SelectedQuestions>(
-      {
-        availableQuestions: questionListFromCategory,
-        contextCuestion: userQuestion,
-        session,
-      },
-      this._aiCategoryService.getDataSetQuestions.bind(this._aiCategoryService),
-      15000,
-      5
-    );
-
+    let selectedQuestions: any =
+      await this.genericRetryMethod<SelectedQuestions>(
+        {
+          availableQuestions: questionListFromCategory,
+          contextCuestion: userQuestion,
+          session,
+        },
+        this._aiCategoryService.getDataSetQuestions.bind(
+          this._aiCategoryService
+        ),
+        15000,
+        5
+      );
+    if(Array.isArray(selectedQuestions)) {
+      // selectedQuestions must be only the most relevant question.
+      selectedQuestions = [...selectedQuestions.slice(0, 3)];
+    }
     const getCompanyQuestionData: IAIContext[] =
       await this._contextDAO.getCompanyQuestionData(
         session.categoryUuid,
         selectedQuestions
       );
-
+    const fileContextAsociated = this.getFilesPropsFromContext(getCompanyQuestionData);
+    console.log({fileContextAsociated})
     const questionsMetaUuids: string[] = getCompanyQuestionData.map(
       (i: any) => i.contextUuid
     );
@@ -301,20 +388,19 @@ export class AIChatService {
           success: false,
           data: 'Non available',
           score: 0,
-          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
         };
       }
       const getMoreBasedMetadataAnswers: IAIContext[] =
         await this._contextDAO.getCompanyQuestionDataMetaInfo(contextsUuids);
       getMoreBasedMetadataAnswers.forEach((i: any) => {
-        companyMetadataString = `${companyMetadataString}${i.answer}\n`;
+        companyMetadataString = `${companyMetadataString}\nQ: ${i.question}: A: ${i.answer}\n`;
       });
       const systemInstruction: string = this._langContent
         .getConPrompts(session.language)
-        .getResponseInstruction
-        .replace('{{companyName}}', companyName)
-        .replace('{{agentName}}', agentName)
-        .replace('{{language}}', userQuestionLanguage || session.language)
+        .getResponseInstruction.replace(/{{companyName}}/g, companyName)
+        .replace(/{{agentName}}/g, agentName)
+        .replace(/{{language}}/g, userQuestionLanguage || session.language);
       const finalResponse = await this.genericRetryMethod<IContextResponses>(
         {
           company: conversationData.company,
@@ -333,14 +419,20 @@ export class AIChatService {
       );
       console.info('CAN BE SENT: ', responseAnalysis);
       if (!!responseAnalysis) {
-        return await this.createFinalMessageResponse(finalResponse.response.toString())
+        console.info('type', AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION);
+        return {
+          success: true,
+          data: finalResponse.response,
+          score: 10,
+          type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION,
+        };
       }
-
+      console.info('type', AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION);
       return {
         success: false,
         data: 'Non available but with heritage',
         score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
       };
     }
     if (Array.isArray(contextsUuids)) {
@@ -356,70 +448,85 @@ export class AIChatService {
     });
 
     const systemInstruction: string = this._langContent
-        .getConPrompts(session.language)
-        .getResponseInstruction
-        .replace('{{companyName}}', companyName)
-        .replace('{{agentName}}', agentName)
-        .replace('{{language}}', userQuestionLanguage || session.language)
-      const finalResponse = await this.genericRetryMethod<IContextResponses>(
-        {
-          company: conversationData.company,
-          instruction: systemInstruction,
-          session,
-          conversationDataSet: generateUserQAndAList,
-          companyMetadataString,
-          userLanguage: userQuestionLanguage || session.language
-        },
-        this._aiContextService.getResponseWoCat.bind(this._aiContextService),
-        15000,
-        5
-      );
+      .getConPrompts(session.language)
+      .getResponseInstruction.replace(/{{companyName}}/g, companyName)
+      .replace(/{{agentName}}/g, agentName)
+      .replace(/{{language}}/g, userQuestionLanguage || session.language);
+    const finalResponse = await this.genericRetryMethod<IContextResponses>(
+      {
+        company: conversationData.company,
+        instruction: systemInstruction,
+        session,
+        conversationDataSet: generateUserQAndAList,
+        companyMetadataString,
+        userLanguage: userQuestionLanguage || session.language,
+      },
+      this._aiContextService.getResponseWoCat.bind(this._aiContextService),
+      15000,
+      5
+    );
     const responseAnalysis: boolean = this._aiCategoryService.analyzeResponse(
       finalResponse.response.toString()
     );
     console.info('CAN BE SENT: ', responseAnalysis);
     if (!!responseAnalysis) {
-      return await this.createFinalMessageResponse(finalResponse.response.toString())
+      console.info('type', AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION);
+      if(fileContextAsociated) {
+        return await this.generateResponseObject(
+          true, 
+          finalResponse.response, 
+          10, 
+          AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION,
+          fileContextAsociated
+        );
+      }
+      return await this.generateResponseObject(
+        true, 
+        finalResponse.response, 
+        10, 
+        AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION
+      );
     }
-    return {
-      success: false,
-      data: 'Could not process the request',
-      score: 0,
-      type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
-    };
+    console.info('type', AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION);
+    return await this.generateResponseObject(
+      false, 
+      'Could not process the request', 
+      0, 
+      AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+    );
   }
 
-  private async createFinalMessageResponse (content: string): Promise<IGeneratedResponse>{
-    try {
-      const message: IIAResponse = JSON.parse(content);
-      if(!message.response && !message.goodbyeResponse) {
-        return {
-          success: false,
-          data: 'Non available',
-          score: 0,
-          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
-        };
+  private getFilesPropsFromContext(context: IAIContext[]): IAIFileContextProps | null {
+    // check the hasFile prop and just get the first one
+    console.log({contexts: context})
+    const hasFile = context[0].hasFile;
+    if (hasFile) {
+      return {
+        hasFile: context[0].hasFile,
+        fileUrl: context[0].fileUrl?.toString() || null,
+        mimeType: context[0].mimeType,
+        fileName: context[0].filename?.toString() || null
       }
-      if(message.goodbyeResponse) {
-        return {
-          success: true,
-          data: message.goodbyeResponse,
-          score: 10,
-          type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
-        };
-      } 
+    }
+    return null
+  }
+
+  private async generateResponseObject( success: boolean, response: any, score: number, type: AI_MESSAGE_ACTION_TYPE, file?: IAIFileContextProps ): Promise<IGeneratedResponse> {
+    // if file exist and hasFile i need to return the props too
+    if (file && file.hasFile && file.mimeType !== MessageTypes.TEXT) {
       return {
-        success: true,
-        data: message.response,
-        score: 10
-      }; 
-    } catch (error) {
-      return {
-        success: false,
-        data: 'Parsing error message',
-        score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
-      };
+        success,
+        data: response,
+        score,
+        type,
+        file
+      }
+    } 
+    return {
+      success,
+      data: response,
+      score,
+      type
     }
   }
 
@@ -446,17 +553,39 @@ export class AIChatService {
     throw new Error('Max retries reached');
   }
 
-  private async getLastCustomerOrderedMessages(conversationUuid: string): Promise<string> {
-    const lastMessages = await this._messageDAO.getLastCustomerConversationMessages(
-      conversationUuid,
-      0,
-      10
-    );
+  private async getLastCustomerOrderedMessages(
+    conversationUuid: string
+  ): Promise<string> {
+    const lastMessages =
+      await this._messageDAO.getLastCustomerConversationMessages(
+        conversationUuid,
+        0,
+        10
+      );
     const messagesOrdered = lastMessages.data
       .map((i: any) => i.content)
       .reverse()
       .join('\n');
     return messagesOrdered;
+  }
+
+  private async determinateGoodbye(
+    message: string,
+    language: string,
+    session: IAISession
+  ): Promise<string | boolean> {
+    const isGoodbye = await this.genericRetryMethod<string | boolean>(
+      {
+        message,
+        language,
+        session,
+      },
+      this._aiCategoryService.determinateGoodbye.bind(this._aiCategoryService),
+      15000,
+      5
+    );
+    if (!!!isGoodbye) return false;
+    return isGoodbye;
   }
 
   private async determinateWelcome(
@@ -472,7 +601,7 @@ export class AIChatService {
       15000,
       5
     );
-    return !!result.response
+    return !!result.response;
   }
 
   private async getCategoryKeywords(
