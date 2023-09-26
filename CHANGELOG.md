@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.3.1] - 2023-09-26
+
+- Add fibonacci backoff algorithm for retries functionality
+
+### Added
 ## [0.3.0] - 2023-09-22
 
 - Now AI can send context response with files.❗It is still in alpha phase, which may cause it to not send the requested file or to send it more than once in the conversation.
