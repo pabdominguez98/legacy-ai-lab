@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.4.0] - 2023-10-02
+
+### Added
+- Crypto service
+- Embeddings service
+
+### Changed
+- The category on each question request now is revalidate and with embeddings.
+- Now chat service have a unique path for conversations wich has been reborn
+
 ## [0.3.1] - 2023-09-26
 
 - Add fibonacci backoff algorithm for retries functionality

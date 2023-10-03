@@ -3,7 +3,7 @@ import {
   CreateChatCompletionResponse,
 } from 'openai';
 import { AIConfigService } from './ai.config.service';
-import { IContextResponses, IDetermineCategoryResponse, IRequestDataSetQuestion, SelectedQuestions } from './ai.interfaces';
+import { IContextResponses, IRequestDataSetQuestion, SelectedQuestions } from './ai.interfaces';
 import { PromptService } from '../prompts/prompts.services';
 import { AiChatCompletion } from './ai.chat.completion.service';
 import { IAISession } from '@dupin/mongoose';
@@ -93,35 +93,6 @@ export class AICategoryService extends AIConfigService {
    * @param data 
    * @returns 
    */
-  public async determineCategory(
-    data: any
-  ): Promise<IDetermineCategoryResponse> {
-    const { categories: categoryList, message, session } = data;
-    let categories: string = '[';
-    categoryList.forEach((i: any) => {
-      categories = categories + `"${i}", `;
-    });
-    categories += ']';
-    const messagesToSend: ChatCompletionRequestMessage[] = [
-      {
-        role: 'user',
-        content: this._langContent
-          .getCategoryPrompts(session.language)
-          .determineCategory
-          .replace(/{{categories}}/g, categories)
-          .replace(/{{question}}/g, message)
-      },
-    ];
-    const response: CreateChatCompletionResponse =
-      await this._openAiChatCompletion.openAiChatCompletion({
-        messagesToSend,
-        model: session.sessionAiModel,
-        session,
-      });
-    let content: any = response.choices[0].message?.content;
-
-    return this.analyzeResponseCategory(content, categoryList)
-  }
 
   public async determineLanguage(data: any): Promise<string | boolean> {
     const {message, session} = data;
@@ -179,33 +150,6 @@ export class AICategoryService extends AIConfigService {
    * @param categories list of categories available
    * @returns IDetermineCategoryResponse
    */
-  private analyzeResponseCategory(
-    content: string,
-    categories: string[]
-  ): IDetermineCategoryResponse {
-    const hasFalse: boolean = /false|falso/i.test(content);
-    if (hasFalse) {
-      return {
-        success: !hasFalse,
-        category: null,
-      };
-    }
-    let matchedCategory = null;
-    for (const category of categories) {
-      const synonyms = category.split(/ or | o /i);
-      for (const synonym of synonyms) {
-        if (new RegExp('\\b' + synonym.trim() + '\\b', 'i').test(content)) {
-          matchedCategory = category;
-          break;
-        }
-      }
-      if (matchedCategory) break;
-    }
-    return {
-      success: true,
-      category: matchedCategory || null,
-    };
-  }
 
   public analyzeResponse(content: string): boolean {
     return !/false|falso/i.test(content);

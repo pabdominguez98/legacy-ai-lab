@@ -1,7 +1,6 @@
 export interface CategoriesPromptLocal {
   getDatasetQuestions: string;
   determinateWelcome: string;
-  determineCategory: string;
   determineLanguage: string;
   determinateGoodbye: string;
 }

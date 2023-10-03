@@ -43,13 +43,12 @@ export class MessageDAO {
     const data: Document<IMessage>[] = await MessageModel.find({
       conversationUuid,
       fromMe: false,
-      _id: { $gt: lastAIMessage._id },
+      timestamp: { $gt: lastAIMessage.timestamp },
     })
       .sort({ _id: -1 })
       .skip(offset)
       .limit(limit)
       .lean();
-
     const totalCount: number = data.length;
     const totalPages: number = Math.floor(totalCount / limit);
     return {
