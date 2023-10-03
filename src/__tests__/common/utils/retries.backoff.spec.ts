@@ -1,4 +1,4 @@
-import { exectWithRetry } from '../../../src/common/utils/retries.backoff'
+import { exectWithRetry } from '../../../common/utils/retries.backoff'
 
 describe('retries.backoff', () => {
   it('should retry 3 times', async () => {
