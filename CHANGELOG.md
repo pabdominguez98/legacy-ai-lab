@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.4.1] - 2023-10-03
+
+### Added
+- [Backoff library](https://www.npmjs.com/package/backoff)
+- Custom implementation using the `execWithRetry` function for making requests to the OpenAI API
+- Unit tests for Backoff
+- Jest configuration
+- Husky pre-commit tests
+
 ## [0.4.0] - 2023-10-02
 
 ### Added
