@@ -1,5 +1,5 @@
-import { NextFunction, Response } from 'express';
-import { IRequestExtended } from '../common/types';
+import { type NextFunction, type Response } from 'express';
+import { type IRequestExtended } from '../common/types';
 
 export const errorMiddleware = (
   err: Error,

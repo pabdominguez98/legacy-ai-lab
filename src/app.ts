@@ -1,8 +1,7 @@
 import cors from 'cors';
 import dotenv from 'dotenv';
-import express, { Application } from 'express';
+import express, { type Application } from 'express';
 import cookieParser from 'cookie-parser';
-dotenv.config();
 
 import { MongoConfiguration } from './services/mongoose/connect';
 import { errorMiddleware } from './middlewares/error.middleware';
@@ -10,9 +9,10 @@ import { errorMiddleware } from './middlewares/error.middleware';
 import logger from 'morgan';
 import { IndexRouter } from './routes';
 import { RabbitMQService } from './services/rabbitmq/rabbitmq.service';
+dotenv.config();
 const rabbitMQService = new RabbitMQService();
 
-MongoConfiguration.connectDB().then(() => {});
+void MongoConfiguration.connectDB().then(() => {});
 
 const app: Application = express();
 
@@ -30,7 +30,9 @@ app.use(errorMiddleware);
 
 rabbitMQService
   .init()
-  .then(() => console.info('RabbitMq Connected'))
+  .then(() => {
+    console.info('RabbitMq Connected');
+  })
   .catch((error) => {
     console.error('An error occurred initializing RabbitMQ: ', error);
   });

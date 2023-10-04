@@ -1,17 +1,25 @@
-import { ChatCompletionRequestMessage } from 'openai';
+import { type ChatCompletionMessage } from 'openai/resources/chat';
 import { AIConfigService } from './ai.config.service';
 import { AiChatCompletion } from './ai.chat.completion.service';
+import { type IAISession } from '@dupin/mongoose';
 
 export class AIQualityService extends AIConfigService {
-  private _openAiChatCompletion: AiChatCompletion = new AiChatCompletion();
-
-  constructor() {
-    super();
-  }
+  private readonly _openAiChatCompletion: AiChatCompletion =
+    new AiChatCompletion();
 
   public async responseQualityTest(data: any): Promise<boolean> {
-    const { condition, userQuestion, assistantResponse, session } = data;
-    const messagesToSend: ChatCompletionRequestMessage[] = [
+    const {
+      condition,
+      userQuestion,
+      assistantResponse,
+      session,
+    }: {
+      condition: string;
+      userQuestion: string;
+      assistantResponse: string;
+      session: IAISession;
+    } = data;
+    const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'assistant',
         content:
@@ -25,10 +33,13 @@ export class AIQualityService extends AIConfigService {
         content: `User question: ${userQuestion}, then i answered: ${assistantResponse}`,
       },
     ];
+    if (session.sessionAiModel === undefined)
+      throw new Error('Session model is undefined');
+
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel as string,
         session,
       }
     );
@@ -37,9 +48,19 @@ export class AIQualityService extends AIConfigService {
   }
 
   public async welcomeQualityTest(data: any): Promise<boolean> {
-    const { condition, userQuestion, assistantResponse, session } = data;
+    const {
+      condition,
+      userQuestion,
+      assistantResponse,
+      session,
+    }: {
+      condition: string;
+      userQuestion: string;
+      assistantResponse: string;
+      session: IAISession;
+    } = data;
 
-    const messagesToSend: ChatCompletionRequestMessage[] = [
+    const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'system',
         content:
@@ -53,10 +74,14 @@ export class AIQualityService extends AIConfigService {
         content: `User question: ${userQuestion}, then i answered: ${assistantResponse}. Is that really a greeting?`,
       },
     ];
+
+    if (session.sessionAiModel === undefined)
+      throw new Error('Session model is undefined');
+
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel as string,
         session,
       }
     );
@@ -67,7 +92,7 @@ export class AIQualityService extends AIConfigService {
   public async qualityTest(data: any): Promise<boolean> {
     const { condition, assistantResponse, session } = data;
 
-    const messagesToSend: ChatCompletionRequestMessage[] = [
+    const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'assistant',
         content:

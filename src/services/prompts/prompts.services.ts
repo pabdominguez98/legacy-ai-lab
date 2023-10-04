@@ -8,9 +8,9 @@ import {
 } from './prompts.locals';
 
 import {
-  CategoriesPromptLocal,
-  ContextPromptLocal,
-  ChatPromptLocal,
+  type CategoriesPromptLocal,
+  type ContextPromptLocal,
+  type ChatPromptLocal,
 } from './prompts.interfaces';
 
 export class PromptService {
@@ -24,6 +24,7 @@ export class PromptService {
         throw new Error(`Invalid value for Language: ${leng}`);
     }
   }
+
   public getConPrompts(leng: string): ContextPromptLocal {
     switch (leng) {
       case 'en':
@@ -34,6 +35,7 @@ export class PromptService {
         throw new Error(`Invalid value for Language: ${leng}`);
     }
   }
+
   public getChatPrompts(leng: string): ChatPromptLocal {
     switch (leng) {
       case 'en':

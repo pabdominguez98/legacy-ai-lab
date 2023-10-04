@@ -1,21 +1,20 @@
-import { AI_MESSAGE_ACTION_TYPE } from "@dupin/dupin-knex";
-import { IAISession, MessageTypes } from "@dupin/mongoose";
-import { ChatCompletionRequestMessage } from "openai";
+import { type AI_MESSAGE_ACTION_TYPE } from '@dupin/dupin-knex';
+import { type IAISession, type MessageTypes } from '@dupin/mongoose';
+import { type ChatCompletionMessage } from 'openai/resources/chat';
 
-
-export type IAIFileContextProps = {
-  hasFile: boolean | null,
-  fileUrl: string | null,
-  fileName: string | null,
-  mimeType: MessageTypes | null
+export interface IAIFileContextProps {
+  hasFile: boolean | null;
+  fileUrl: string | null;
+  fileName: string | null;
+  mimeType: MessageTypes | null;
 }
 export interface IGeneratedResponse {
   success: boolean;
   data: string | boolean | any;
   score: number;
   currentWaiterError?: boolean;
-  type: AI_MESSAGE_ACTION_TYPE
-  file?: IAIFileContextProps
+  type: AI_MESSAGE_ACTION_TYPE;
+  file?: IAIFileContextProps;
 }
 
 export interface IIAResponse {
@@ -34,16 +33,16 @@ export interface IDetermineCategoryResponse {
 }
 
 export interface IInputCompletionService {
-  messagesToSend: ChatCompletionRequestMessage[],
-  model: string,
-  session: IAISession,
-  stopSequences?: string[]
+  messagesToSend: ChatCompletionMessage[];
+  model: string;
+  session: IAISession;
+  stopSequences?: string[];
 }
 
 export interface IRequestDataSetQuestion {
-  availableQuestions: string[], 
-  contextCuestion: string, 
-  session: IAISession
+  availableQuestions: string[];
+  contextCuestion: string;
+  session: IAISession;
 }
 
 export type SelectedQuestions = boolean | string[];

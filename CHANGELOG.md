@@ -5,9 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.4.3] - 2023-10-04
+
+### Fixed
+
+- ESLint was corrected with Prettier. There are no more conflicts in the configuration of both now.
+
+### Changed
+
+- Migrated to version of the `openai@4.11.1` package.
+- Made modifications to the API and changes in its interfaces and types.
+
 ## [0.4.1] - 2023-10-03
 
 ### Added
+
 - [Backoff library](https://www.npmjs.com/package/backoff)
 - Custom implementation using the `execWithRetry` function for making requests to the OpenAI API
 - Unit tests for Backoff
@@ -17,10 +29,12 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ## [0.4.0] - 2023-10-02
 
 ### Added
+
 - Crypto service
 - Embeddings service
 
 ### Changed
+
 - The category on each question request now is revalidate and with embeddings.
 - Now chat service have a unique path for conversations wich has been reborn
 
@@ -29,6 +43,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Add fibonacci backoff algorithm for retries functionality
 
 ### Added
+
 ## [0.3.0] - 2023-09-22
 
 - Now AI can send context response with files.❗It is still in alpha phase, which may cause it to not send the requested file or to send it more than once in the conversation.
@@ -54,7 +69,6 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 - Updated prompts for an improved user experience.
 - Configurations made to the OpenAI query configuration object for better control on the creativity and hallucinations of the ai.
 - Update @dupin modules version
-
 
 ## [0.0.11] - 2023-09-1
 

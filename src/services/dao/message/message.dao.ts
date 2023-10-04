@@ -1,10 +1,8 @@
-import { Document } from 'mongoose';
-import { IMessage, MessageModel } from '@dupin/mongoose';
-import { IDataPaginator } from '../../../common/types';
+import { type Document } from 'mongoose';
+import { type IMessage, MessageModel } from '@dupin/mongoose';
+import { type IDataPaginator } from '../../../common/types';
 
 export class MessageDAO {
-  constructor() {}
-
   public async getLastCustomerConversationMessages(
     conversationUuid: string,
     page: number = 0,
@@ -18,7 +16,7 @@ export class MessageDAO {
       .lean();
     if (findAIMessage.length === 0) {
       const offset: number = page * limit;
-      const data: Document<IMessage>[] = await MessageModel.find({
+      const data: Array<Document<IMessage>> = await MessageModel.find({
         conversationUuid,
         fromMe: false,
       })
@@ -40,7 +38,7 @@ export class MessageDAO {
     }
     const lastAIMessage: IMessage | any = findAIMessage[0];
     const offset: number = page * limit;
-    const data: Document<IMessage>[] = await MessageModel.find({
+    const data: Array<Document<IMessage>> = await MessageModel.find({
       conversationUuid,
       fromMe: false,
       timestamp: { $gt: lastAIMessage.timestamp },
@@ -68,7 +66,7 @@ export class MessageDAO {
     limit: number = 10
   ): Promise<IDataPaginator<Document<IMessage>>> {
     const offset: number = page * limit;
-    const data: Document<IMessage>[] = await MessageModel.find({
+    const data: Array<Document<IMessage>> = await MessageModel.find({
       conversationUuid,
     })
       .sort({ _id: -1 })

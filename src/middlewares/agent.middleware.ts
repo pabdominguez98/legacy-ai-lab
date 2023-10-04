@@ -1,7 +1,7 @@
-import { NextFunction, Response } from 'express';
+import { type NextFunction, type Response } from 'express';
 import { getEmailByAuthData } from '../common/utils/jwt/jwt.utils';
-import { AgentDAO, IAgent } from '@dupin/dupin-knex';
-import { IRequestExtendedAgent } from './interfaces/agent.middleware.interfaces';
+import { AgentDAO, type IAgent } from '@dupin/dupin-knex';
+import { type IRequestExtendedAgent } from './interfaces/agent.middleware.interfaces';
 
 export const agentMandatory = async (
   req: IRequestExtendedAgent | any,
@@ -16,7 +16,8 @@ export const agentMandatory = async (
     if (!agent) {
       const error: any = new Error('Token user not found');
       req.statusCode = 403;
-      return next(error);
+      next(error);
+      return;
     }
     req.agent = agent;
     next();

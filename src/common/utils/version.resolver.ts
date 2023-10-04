@@ -1,5 +1,5 @@
 const pjson = require('../../../package.json');
 
 export const getServiceVersion = (): string => {
-  return pjson['version'];
+  return pjson.version;
 };

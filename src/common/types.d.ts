@@ -1,4 +1,4 @@
-import { Request } from 'express';
+import { type Request } from 'express';
 
 export interface IRequestExtended extends Request {
   auth?: any;
@@ -11,7 +11,7 @@ export interface IInputValidator {
 
 export interface IDataPaginator<T> {
   success: boolean;
-  data: Array<T>;
+  data: T[];
   count: number;
   page: number;
   limit: number;

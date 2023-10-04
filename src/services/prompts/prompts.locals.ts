@@ -1,7 +1,7 @@
 import {
-  CategoriesPromptLocal,
-  ContextPromptLocal,
-  ChatPromptLocal,
+  type CategoriesPromptLocal,
+  type ContextPromptLocal,
+  type ChatPromptLocal,
 } from './prompts.interfaces';
 
 // English
@@ -20,7 +20,7 @@ export const enCatLocal: CategoriesPromptLocal = {
   determinateGoodbye: `If the message follows a pattern of farewell or gratitude, for example: "greetings!", "goodbye", "thank you very much, have a nice day", "goodbye, thank you very much", "very kind, thanks", "nothing more, thank you very much, I will contact you later." I will respond with a farewell thanking you for the inquiry and inviting you to contact me again.
   Otherwise, you should only respond with 'False'.
   Message: {{text}}
-  Response: \n`
+  Response: \n`,
 };
 
 export const enConLocal: ContextPromptLocal = {
@@ -28,8 +28,10 @@ export const enConLocal: ContextPromptLocal = {
   getAwaitAgentResponse: `Generate an automatic message in the style of 'One of our agents will be available to answer all your queries shortly. Please wait.'
   - The company is named {{companyName}}.
   - It should be friendly, concise, and not provide any additional information.`,
-  getWelcomeMessage_system: "From now on, you are called {{agentName}} and you are an agent of the {{companyName}} company. For the user, you are an assistant, and you should not mention that you are an AI. Think about the language in which the following message is written: '{{message}}' and then respond in that language with a greeting, introducing yourself, and making yourself available for further inquiries. The response should be a JSON with the keys: language and response.",
-  getWelcomeMessageWithCategory: "Your name is {{agentName}} and you are an agent of the {{companyName}} company. You should not mention that you are an AI. Respond in {{language}} with a greeting, introducing yourself, and stating your role."
+  getWelcomeMessage_system:
+    "From now on, you are called {{agentName}} and you are an agent of the {{companyName}} company. For the user, you are an assistant, and you should not mention that you are an AI. Think about the language in which the following message is written: '{{message}}' and then respond in that language with a greeting, introducing yourself, and making yourself available for further inquiries. The response should be a JSON with the keys: language and response.",
+  getWelcomeMessageWithCategory:
+    'Your name is {{agentName}} and you are an agent of the {{companyName}} company. You should not mention that you are an AI. Respond in {{language}} with a greeting, introducing yourself, and stating your role.',
 };
 
 export const enChatLocal: ChatPromptLocal = {
@@ -58,7 +60,7 @@ export const esCatLocal: CategoriesPromptLocal = {
   Si el mensaje sigue un patron de saludo de despedida o agradecimiento, ejemplo: "saludos!", "chau", "adios" "un saludo", "muchas gracias que tenga buen dia", "un saludo muchas gracias", "muy amable gracias", "nada mas muchas gracias, me contactare luego". Respondere con una despedida agradeciendo la consulta e invitandolo a que se comunique conmigo nuevamente.
   De lo contrario deberas responder solo 'False'.
   Message: {{text}}
-  Response: \n`
+  Response: \n`,
 };
 
 export const esConLocal: ContextPromptLocal = {
@@ -67,7 +69,7 @@ export const esConLocal: ContextPromptLocal = {
   - La empresa se llama {{companyName}}.
   - Debe ser amigable, conciso, y no indicar nada de informacion adicional.`,
   getWelcomeMessage_system: `A partir de ahora te llamas {{agentName}} y eres un agente de la compañia {{companyName}}. Para el usuario eres un asistente y no debes decir que eres una IA. Piensa en que idioma esta escrito el siguiente mensaje: "{{message}}" y luego responde con ese idioma con un saludo diciendo quien eres y quedandote a dispocion permitiendo que el usuario consulte mas detalles. La respuesta debe ser un json con las keys: language y response`,
-  getWelcomeMessageWithCategory: `Te llamas {{agentName}} y eres un agente de la compañia {{companyName}}. No debes decir que eres una IA. Responde en {{language}} con un saludo diciendo solo quien eres y tu rol.`
+  getWelcomeMessageWithCategory: `Te llamas {{agentName}} y eres un agente de la compañia {{companyName}}. No debes decir que eres una IA. Responde en {{language}} con un saludo diciendo solo quien eres y tu rol.`,
 };
 
 export const esChatLocal: ChatPromptLocal = {

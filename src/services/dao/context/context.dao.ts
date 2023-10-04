@@ -1,10 +1,8 @@
-import { AIContextModel, IAIContext } from '@dupin/mongoose';
-import { Document } from 'mongoose';
-import { IDataPaginator } from '../../../common/types';
+import { AIContextModel, type IAIContext } from '@dupin/mongoose';
+import { type Document } from 'mongoose';
+import { type IDataPaginator } from '../../../common/types';
 
 export class ContextDAO {
-  constructor() {}
-
   public async getCompanyQuestionDataMetaInfo(
     contextUuids: string[]
   ): Promise<IAIContext[]> {
@@ -25,7 +23,15 @@ export class ContextDAO {
         categoryUuid,
         question: { $in: questions },
       },
-      { _id: 0, answer: 1, contextUuid: 1, hasFile: 1, filename: 1, fileUrl: 1, mimeType: 1 }
+      {
+        _id: 0,
+        answer: 1,
+        contextUuid: 1,
+        hasFile: 1,
+        filename: 1,
+        fileUrl: 1,
+        mimeType: 1,
+      }
     ).lean();
   }
 
@@ -35,7 +41,7 @@ export class ContextDAO {
     limit: number = 0
   ): Promise<IDataPaginator<Document<IAIContext>>> {
     const offset: number = page * limit;
-    const data: Document<IAIContext>[] = await AIContextModel.find({
+    const data: Array<Document<IAIContext>> = await AIContextModel.find({
       categoryUuid,
     })
       .skip(offset)

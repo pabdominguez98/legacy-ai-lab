@@ -1,25 +1,23 @@
 import { v4 as uuidv4 } from 'uuid';
-import { NextFunction, Response, Request } from 'express';
+import { type NextFunction, type Response, type Request } from 'express';
 import { ChatInputDto } from '../../dto/input/chat.input.dto';
-import { IInputValidator } from '../../common/types';
+import { type IInputValidator } from '../../common/types';
 import { inputValidator } from '../../common/validators/input.validator';
-import { IGeneratedResponse } from '../../services/openai/ai.interfaces';
+import { type IGeneratedResponse } from '../../services/openai/ai.interfaces';
 import { AIChatService } from '../../services/openai/ai.chat.service';
 import {
   AISessionModel,
   AISessionStatus,
-  IAISession,
-  IMessage,
+  type IAISession,
+  type IMessage,
   MessageModel,
 } from '@dupin/mongoose';
-import { CompanyDAO } from '@dupin/dupin-knex';
-import { ICompany } from '@dupin/dupin-knex';
+import { CompanyDAO, type ICompany } from '@dupin/dupin-knex';
 import { ReplyInputDto } from '../../dto/input/reply.input.dto';
 
 export class AIChatController {
-  private _aiChatService: AIChatService = new AIChatService();
-  private _companyDAO: CompanyDAO = new CompanyDAO();
-  constructor() {}
+  private readonly _aiChatService: AIChatService = new AIChatService();
+  private readonly _companyDAO: CompanyDAO = new CompanyDAO();
 
   public async generateChatResponse(
     req: Request,
@@ -30,16 +28,18 @@ export class AIChatController {
       const { body } = req;
       const inputDTO: any = new ChatInputDto(body).build();
       const validation: IInputValidator = await inputValidator(inputDTO);
-      if (!!!validation.success) {
+      if (!validation.success) {
         req.statusCode = 400;
-        return next(new Error(validation.message));
+        next(new Error(validation.message));
+        return;
       }
       const companyData: ICompany | null = await this._companyDAO.getByUuid(
         inputDTO.companyUuid
       );
-      if (!!!companyData) {
+      if (!companyData) {
         req.statusCode = 404;
-        return next(new Error('Company not found'));
+        next(new Error('Company not found'));
+        return;
       }
       const language: string | any = companyData.language;
       const sessionAiModel: string | any = companyData.sessionAiModel;
@@ -48,15 +48,15 @@ export class AIChatController {
       let sessionLookUp: any | IAISession | null = await AISessionModel.findOne(
         { conversationUuid: inputDTO.conversationUuid }
       ).lean();
-      if (!!!sessionLookUp) {
-        sessionLookUp = await new AISessionModel({
+      if (!sessionLookUp) {
+        sessionLookUp = new AISessionModel({
           sessionUuid: uuidv4(),
           conversationUuid: inputDTO.conversationUuid,
           categoryUuid: null,
           status: AISessionStatus.ACTIVE,
           available: true,
-          language: language,
-          sessionAiModel: sessionAiModel,
+          language,
+          sessionAiModel,
           sessionCloseIn: companyData.aiCloseTime,
           sessionCloseAt: null,
           currentWaiter: uuidv4(),
@@ -88,21 +88,23 @@ export class AIChatController {
       const { body } = req;
       const inputDTO: any = new ReplyInputDto(body).build();
       const validation: IInputValidator = await inputValidator(inputDTO);
-      if (!!!validation.success) {
+      if (!validation.success) {
         req.statusCode = 400;
-        return next(new Error(validation.message));
+        next(new Error(validation.message));
+        return;
       }
       const companyData: ICompany | null = await this._companyDAO.getByUuid(
         inputDTO.companyUuid
       );
-      let message: IMessage | any = await MessageModel.findOne({
+      const message: IMessage | any = await MessageModel.findOne({
         messageUuid: inputDTO.messageUuid,
       }).lean();
-      if (!!!companyData || message.companyUuid != inputDTO.companyUuid) {
+      if (!companyData || message.companyUuid !== inputDTO.companyUuid) {
         req.statusCode = 404;
-        return next(new Error('Company not found'));
+        next(new Error('Company not found'));
+        return;
       }
-      
+
       res.status(200).json({ message, companyData });
     } catch (err: any) {
       next(err);

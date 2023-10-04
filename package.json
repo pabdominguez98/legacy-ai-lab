@@ -1,6 +1,6 @@
 {
   "name": "dupin-ai-delta",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "Dupin AI Reloaded",
   "main": "dist/server.js",
   "scripts": {
@@ -33,22 +33,24 @@
     "@types/jest": "^29.5.5",
     "@typescript-eslint/eslint-plugin": "^5.59.8",
     "eslint": "^8.41.0",
+    "eslint-config-prettier": "^9.0.0",
     "eslint-config-standard-with-typescript": "^34.0.1",
     "eslint-plugin-import": "^2.27.5",
     "eslint-plugin-n": "^15.7.0",
+    "eslint-plugin-prettier": "^5.0.0",
     "eslint-plugin-promise": "^6.1.1",
     "husky": "^8.0.3",
     "jest": "^29.7.0",
     "nodemon": "^2.0.22",
-    "prettier": "^2.8.8",
+    "prettier": "^3.0.3",
     "ts-jest": "^29.1.1",
     "ts-node": "^10.9.1",
     "typescript": "^5.0.4"
   },
   "dependencies": {
     "@dupin/dupin-auth-module": "^1.3.2",
-    "@dupin/dupin-knex": "^1.9.40",
-    "@dupin/mongoose": "^0.9.12",
+    "@dupin/dupin-knex": "^1.9.44",
+    "@dupin/mongoose": "^0.9.15",
     "@types/amqplib": "^0.10.1",
     "@types/backoff": "^2.5.3",
     "@types/cookie-parser": "^1.4.3",
@@ -68,7 +70,7 @@
     "lodash": "^4.17.21",
     "mongoose": "^6.5.2",
     "morgan": "^1.10.0",
-    "openai": "^3.2.1",
+    "openai": "^4.11.1",
     "uuid": "^9.0.0"
   }
 }

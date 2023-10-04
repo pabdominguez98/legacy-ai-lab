@@ -1,9 +1,9 @@
 import crypto from 'crypto';
 
 export class CryptoService {
-  private CRYPTO_SECRET_KEY: string;
+  private readonly CRYPTO_SECRET_KEY: string;
   constructor() {
-    this.CRYPTO_SECRET_KEY = process.env.CRYPTO_SECRET_KEY || '';
+    this.CRYPTO_SECRET_KEY = process.env.CRYPTO_SECRET_KEY ?? '';
   }
 
   public encrypt(stringToCrypt: string): string {
@@ -30,5 +30,5 @@ export class CryptoService {
     let decrypted = decipher.update(encrypted, 'hex', 'utf8');
     decrypted += decipher.final('utf8');
     return decrypted;
-  }
+  }
 }

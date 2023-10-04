@@ -3,7 +3,7 @@ import { HealthcheckController } from '../../controllers/health/health.controlle
 
 export class HealthRouter {
   public router;
-  private _healthController: HealthcheckController =
+  private readonly _healthController: HealthcheckController =
     new HealthcheckController();
 
   constructor() {
@@ -11,7 +11,7 @@ export class HealthRouter {
     this.initRoutes();
   }
 
-  private initRoutes() {
+  private initRoutes(): void {
     this.router.get(
       '/',
       this._healthController.getStatus.bind(this._healthController)

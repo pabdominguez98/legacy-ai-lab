@@ -1,45 +1,42 @@
-import { IMessage, MessageModel, MessageTypes } from '@dupin/mongoose';
-import { IGeneratedResponse } from '../openai/ai.interfaces';
-import { IConversationExtended } from './messages.interfaces';
+import { type IMessage, MessageModel, MessageTypes } from '@dupin/mongoose';
+import { type IGeneratedResponse } from '../openai/ai.interfaces';
+import { type IConversationExtended } from './messages.interfaces';
 import { RabbitMQService } from '../rabbitmq/rabbitmq.service';
 
 export class MessagesOutService {
-  constructor() {}
-
   public async processIncomingMessage(
     conversation: IConversationExtended,
     response: IGeneratedResponse
   ): Promise<void> {
-    if (!!!conversation.company?.companyUuid) {
+    if (!conversation.company?.companyUuid) {
       return;
     }
-    if (!!response.currentWaiterError) {
+    if (response.currentWaiterError) {
       return;
     }
     const _rabbitService = RabbitMQService.getInstance();
     await _rabbitService.init();
-    if (!!!response.success) {
+    if (!response.success) {
       return;
     }
     const messageToSend: IMessage | any = await this.messageFactory(
       conversation.conversationUuid,
       response
     );
-    _rabbitService.sendMessage(messageToSend, response.type);
+    await _rabbitService.sendMessage(messageToSend, response.type);
   }
 
   private async messageFactory(
     conversationUuid: string,
     aiResponse: IGeneratedResponse
   ): Promise<IMessage> {
-    const lastMessage: IMessage = await this.getLastCustomerMessage(
-      conversationUuid
-    );
+    const lastMessage: IMessage =
+      await this.getLastCustomerMessage(conversationUuid);
     return {
       messageUuid: lastMessage.messageUuid,
       companyUuid: lastMessage.companyUuid,
       providerUuid: lastMessage.providerUuid,
-      agentUuid: lastMessage.agentUuid || null,
+      agentUuid: lastMessage.agentUuid ?? null,
       customerUuid: lastMessage.customerUuid,
       conversationUuid,
       channel: lastMessage.channel,
@@ -49,7 +46,7 @@ export class MessagesOutService {
       filename: null,
       from: lastMessage.to,
       fromMe: true,
-      to: lastMessage.from || '',
+      to: lastMessage.from ?? '',
       timestamp: Math.floor(Date.now() / 1000),
       read: true,
       delivered: true,

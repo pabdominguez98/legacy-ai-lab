@@ -1,9 +1,11 @@
-import { AISessionModel, IAISession, AISessionStatus } from '@dupin/mongoose';
-import { Document } from 'mongoose';
+import {
+  AISessionModel,
+  type IAISession,
+  AISessionStatus,
+} from '@dupin/mongoose';
+import { type Document } from 'mongoose';
 
 export class SessionDAO {
-  constructor() {}
-
   public async getByConversationUuid(
     conversationUuid: string
   ): Promise<Document<IAISession> | null> {
@@ -22,7 +24,7 @@ export class SessionDAO {
     }).lean();
     const metaInformation: string[] = getDataUuid.metaInformation;
     const mixMetaData: string[] = [...contextUuids, ...metaInformation];
-    let uniqueArray: string[] = [...new Set(mixMetaData)];
+    const uniqueArray: string[] = [...new Set(mixMetaData)];
     return await AISessionModel.findOneAndUpdate(
       { sessionUuid },
       { $set: { metaInformation: uniqueArray } }
@@ -49,14 +51,14 @@ export class SessionDAO {
     )
       .lean()
       .exec();
-    if (!!!update) {
+    if (!update) {
       return null;
     }
     return await AISessionModel.findOne({ sessionUuid }).lean();
   }
 
   public async create(sessionModel: IAISession): Promise<Document<IAISession>> {
-    const stageDocument: any = new AISessionModel(sessionModel);
+    const stageDocument: Document = new AISessionModel(sessionModel);
     return await stageDocument.save();
   }
 }

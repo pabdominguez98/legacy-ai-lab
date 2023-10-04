@@ -1,20 +1,19 @@
-import { IMessage, MessageModel, MessageTypes } from '@dupin/mongoose';
+import { type IMessage, MessageModel, MessageTypes } from '@dupin/mongoose';
 import { AIChatService } from '../openai/ai.chat.service';
-import { IGeneratedResponse } from '../openai/ai.interfaces';
-import { IConversationExtended } from './messages.interfaces';
+import { type IGeneratedResponse } from '../openai/ai.interfaces';
+import { type IConversationExtended } from './messages.interfaces';
 import { AI_MESSAGE_ACTION_TYPE } from '@dupin/dupin-knex';
 
 export class MessagesService {
-  private _aiChatService: AIChatService = new AIChatService();
-  constructor() {}
+  private readonly _aiChatService: AIChatService = new AIChatService();
 
   public async processIncomingMessage(
     conversation: IConversationExtended,
-    callback: any
+    fncallb: any
   ): Promise<void> {
     try {
       const { currentWaiter } = conversation;
-      if (!!!conversation.company?.companyUuid) {
+      if (!conversation.company?.companyUuid) {
         return;
       }
       const response: IGeneratedResponse =
@@ -23,28 +22,34 @@ export class MessagesService {
           conversation.company?.companyUuid,
           currentWaiter
         );
-      if (!!response.currentWaiterError) {
+      if (response.currentWaiterError) {
         return;
       }
-      if (!!!response.success) {
+      if (!response.success) {
         const { type, ...rest } = response;
-        const message = {...rest, conversationUuid: conversation.conversationUuid }
-        callback(message, type);
+        const message = {
+          ...rest,
+          conversationUuid: conversation.conversationUuid,
+        };
+        fncallb(message, type);
         return;
       }
       const messageToSend: IMessage | any = await this.messageFactory(
         conversation.conversationUuid,
         response
       );
-      console.log({messageToSend})
-      callback(messageToSend, response.type);
+      console.log({ messageToSend });
+      fncallb(messageToSend, response.type);
     } catch (err: any) {
-      callback({
-        success: false,
-        data: null,
-        score: 0,
-        conversationUuid: conversation.conversationUuid,
-      }, AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION);
+      fncallb(
+        {
+          success: false,
+          data: null,
+          score: 0,
+          conversationUuid: conversation.conversationUuid,
+        },
+        AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+      );
     }
   }
 
@@ -52,24 +57,23 @@ export class MessagesService {
     conversationUuid: string,
     aiResponse: IGeneratedResponse
   ): Promise<IMessage> {
-    const lastMessage: IMessage = await this.getLastCustomerMessage(
-      conversationUuid
-    );
+    const lastMessage: IMessage =
+      await this.getLastCustomerMessage(conversationUuid);
     return {
       messageUuid: lastMessage.messageUuid,
       companyUuid: lastMessage.companyUuid,
       providerUuid: lastMessage.providerUuid,
-      agentUuid: lastMessage.agentUuid || null,
+      agentUuid: lastMessage.agentUuid ?? null,
       customerUuid: lastMessage.customerUuid,
       conversationUuid,
       channel: lastMessage.channel,
       content: aiResponse.data,
-      mediaUrl: aiResponse.file?.fileUrl || null,
-      mimeType: aiResponse.file?.mimeType || MessageTypes.TEXT,
-      filename: aiResponse.file?.fileName || null,
+      mediaUrl: aiResponse.file?.fileUrl ?? null,
+      mimeType: aiResponse.file?.mimeType ?? MessageTypes.TEXT,
+      filename: aiResponse.file?.fileName ?? null,
       from: lastMessage.to,
       fromMe: true,
-      to: lastMessage.from || '',
+      to: lastMessage.from ?? '',
       timestamp: Math.floor(Date.now() / 1000),
       read: true,
       delivered: true,

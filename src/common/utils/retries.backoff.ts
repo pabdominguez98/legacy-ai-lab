@@ -1,9 +1,9 @@
-import backoff from 'backoff'
+import backoff from 'backoff';
 
 interface RetryConfig {
-  interval?: number
-  maxRetriesAttempts?: number
-  maxDelay?: number
+  interval?: number;
+  maxRetriesAttempts?: number;
+  maxDelay?: number;
 }
 
 export const exectWithRetry = async <T>(
@@ -14,27 +14,27 @@ export const exectWithRetry = async <T>(
   return await new Promise((resolve, reject) => {
     const fibonacciBackoff = backoff.fibonacci({
       initialDelay: config?.interval ?? 1000,
-      maxDelay: config?.maxDelay ?? 30000
-    })
-    fibonacciBackoff.failAfter(config?.maxRetriesAttempts ?? 3)
+      maxDelay: config?.maxDelay ?? 30000,
+    });
+    fibonacciBackoff.failAfter(config?.maxRetriesAttempts ?? 3);
     fibonacciBackoff.on('ready', (_number: any, _delay: any) => {
-      fn(data).then((result) => {
-        fibonacciBackoff.reset()
-        resolve(result)
-      }).catch((error) => {
-        fibonacciBackoff.backoff(error)
-      })
-    })
+      fn(data)
+        .then((result) => {
+          fibonacciBackoff.reset();
+          resolve(result);
+        })
+        .catch((error) => {
+          fibonacciBackoff.backoff(error);
+        });
+    });
     fibonacciBackoff.on('fail', (err) => {
-      console.log('Retry failed')
-      fibonacciBackoff.reset()
-      reject(err)
-    })
+      console.log('Retry failed');
+      fibonacciBackoff.reset();
+      reject(err);
+    });
     fibonacciBackoff.on('backoff', (number, delay) => {
-      console.log(
-        `Retrying ${number} after ${delay}ms delay`
-      )
-    })
-    fibonacciBackoff.backoff()
-  })
-}
+      console.log(`Retrying ${number} after ${delay}ms delay`);
+    });
+    fibonacciBackoff.backoff();
+  });
+};
