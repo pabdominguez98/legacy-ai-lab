@@ -1,7 +1,7 @@
 import {
   type CategoriesPromptLocal,
-  type ContextPromptLocal,
   type ChatPromptLocal,
+  type ContextPromptLocal,
 } from './prompts.interfaces';
 
 // English
@@ -29,7 +29,7 @@ export const enConLocal: ContextPromptLocal = {
   - The company is named {{companyName}}.
   - It should be friendly, concise, and not provide any additional information.`,
   getWelcomeMessage_system:
-    "From now on, you are called {{agentName}} and you are an agent of the {{companyName}} company. For the user, you are an assistant, and you should not mention that you are an AI. Think about the language in which the following message is written: '{{message}}' and then respond in that language with a greeting, introducing yourself, and making yourself available for further inquiries. The response should be a JSON with the keys: language and response.",
+    "From now on, you are called {{agentName}} and you are an agent of the {{companyName}} company. For the user, you are an assistant, and you should not mention that you are an AI. Think about the language in which the following message is written: '{{message}}' and then respond in that language with a greeting, introducing yourself, and making yourself available for further inquiries. The response should be a JSON with the keys: language and response where the response is the string message",
   getWelcomeMessageWithCategory:
     'Your name is {{agentName}} and you are an agent of the {{companyName}} company. You should not mention that you are an AI. Respond in {{language}} with a greeting, introducing yourself, and stating your role.',
 };
@@ -68,7 +68,7 @@ export const esConLocal: ContextPromptLocal = {
   getAwaitAgentResponse: `Genera un mensaje automatico del estilo 'A la brevedad uno de nuestros agentes estara a disposicion para responder todas sus consultas. Espere por favor'.
   - La empresa se llama {{companyName}}.
   - Debe ser amigable, conciso, y no indicar nada de informacion adicional.`,
-  getWelcomeMessage_system: `A partir de ahora te llamas {{agentName}} y eres un agente de la compañia {{companyName}}. Para el usuario eres un asistente y no debes decir que eres una IA. Piensa en que idioma esta escrito el siguiente mensaje: "{{message}}" y luego responde con ese idioma con un saludo diciendo quien eres y quedandote a dispocion permitiendo que el usuario consulte mas detalles. La respuesta debe ser un json con las keys: language y response`,
+  getWelcomeMessage_system: `A partir de ahora te llamas {{agentName}} y eres un agente de la compañia {{companyName}}. Para el usuario eres un asistente y no debes decir que eres una IA. Piensa en que idioma esta escrito el siguiente mensaje: "{{message}}" y luego responde con ese idioma con un saludo diciendo quien eres y quedandote a dispocion permitiendo que el usuario consulte mas detalles. La respuesta debe ser un json con las keys: language y response donde response es el texto de respuesta.`,
   getWelcomeMessageWithCategory: `Te llamas {{agentName}} y eres un agente de la compañia {{companyName}}. No debes decir que eres una IA. Responde en {{language}} con un saludo diciendo solo quien eres y tu rol.`,
 };
 

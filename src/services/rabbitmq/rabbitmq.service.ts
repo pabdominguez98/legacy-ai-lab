@@ -1,7 +1,7 @@
+import { AI_MESSAGE_ACTION_TYPE } from '@dupin/dupin-knex';
+import { type IMessage } from '@dupin/mongoose';
 import amqp from 'amqplib';
 import { MessagesService } from '../messages/messages.service';
-import { type IMessage } from '@dupin/mongoose';
-import { AI_MESSAGE_ACTION_TYPE } from '@dupin/dupin-knex';
 
 export class RabbitMQService {
   public channel!: amqp.Channel;

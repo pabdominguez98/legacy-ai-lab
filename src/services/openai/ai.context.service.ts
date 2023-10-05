@@ -1,11 +1,11 @@
-import { AIConfigService } from './ai.config.service';
-import { type IContextResponses } from './ai.interfaces';
-import { PromptService } from '../prompts/prompts.services';
-import { AiChatCompletion } from './ai.chat.completion.service';
 import {
   type ChatCompletion,
   type ChatCompletionMessage,
 } from 'openai/resources/chat';
+import { PromptService } from '../prompts/prompts.services';
+import { AiChatCompletion } from './ai.chat.completion.service';
+import { AIConfigService } from './ai.config.service';
+import { type IContextResponses } from './ai.interfaces';
 
 export class AIContextService extends AIConfigService {
   private readonly _langContent: PromptService = new PromptService();

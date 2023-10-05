@@ -1,18 +1,32 @@
-import { SessionDAO } from '../dao/session/session.dao';
-import { type Document } from 'mongoose';
-import { AICategoryService } from './ai.categories.service';
-import {
-  type IAICategory,
-  type IAIContext,
-  type IAISession,
-  type IMessage,
-  MessageTypes,
-} from '@dupin/mongoose';
 import {
   AI_MESSAGE_ACTION_TYPE,
   ClosedType,
   type IConversation,
 } from '@dupin/dupin-knex';
+import {
+  MessageTypes,
+  type IAICategory,
+  type IAIContext,
+  type IAISession,
+  type IMessage,
+} from '@dupin/mongoose';
+import { type Document } from 'mongoose';
+import {
+  type ChatCompletionMessage,
+  type ChatCompletionRole,
+} from 'openai/resources/chat';
+import { type IDataPaginator } from '../../common/types';
+import { exectWithRetry } from '../../common/utils/retries.backoff';
+import { CategoryDAO } from '../dao/category/category.dao';
+import { ContextDAO } from '../dao/context/context.dao';
+import { ConversationDAO } from '../dao/conversation/conversation.dao';
+import { MessageDAO } from '../dao/message/message.dao';
+import { SessionDAO } from '../dao/session/session.dao';
+import { MessagesOutService } from '../messages/out.messages.service';
+import { PromptService } from '../prompts/prompts.services';
+import { AICategoryService } from './ai.categories.service';
+import { AIContextService } from './ai.context.service';
+import { AIEmbeddingsService } from './ai.enbeddings.service';
 import {
   type IAIFileContextProps,
   type IContextResponses,
@@ -20,20 +34,6 @@ import {
   type IGeneratedResponse,
   type SelectedQuestions,
 } from './ai.interfaces';
-import { MessageDAO } from '../dao/message/message.dao';
-import { type IDataPaginator } from '../../common/types';
-import { AIContextService } from './ai.context.service';
-import { ConversationDAO } from '../dao/conversation/conversation.dao';
-import { ContextDAO } from '../dao/context/context.dao';
-import { CategoryDAO } from '../dao/category/category.dao';
-import { PromptService } from '../prompts/prompts.services';
-import { MessagesOutService } from '../messages/out.messages.service';
-import { exectWithRetry } from '../../common/utils/retries.backoff';
-import { AIEmbeddingsService } from './ai.enbeddings.service';
-import {
-  type ChatCompletionMessage,
-  type ChatCompletionRole,
-} from 'openai/resources/chat';
 
 export class AIChatService {
   private readonly _langContent: PromptService = new PromptService();
