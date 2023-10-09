@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.4.6] - 2023-10-05
+
+### Fixed
+
+- Selection context always return a boolean value, now it returns a `string[]` with the selected context or false if there is no context selected properly.
+
 ## [0.4.5] - 2023-10-05
 
 ### Fixed

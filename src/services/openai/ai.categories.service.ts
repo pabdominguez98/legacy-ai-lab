@@ -1,16 +1,16 @@
+import { type IAISession } from '@dupin/mongoose';
 import {
-  type ChatCompletionMessage,
   type ChatCompletion,
+  type ChatCompletionMessage,
 } from 'openai/resources/chat';
+import { PromptService } from '../prompts/prompts.services';
+import { AiChatCompletion } from './ai.chat.completion.service';
 import { AIConfigService } from './ai.config.service';
 import {
   type IContextResponses,
   type IRequestDataSetQuestion,
   type SelectedQuestions,
 } from './ai.interfaces';
-import { PromptService } from '../prompts/prompts.services';
-import { AiChatCompletion } from './ai.chat.completion.service';
-import { type IAISession } from '@dupin/mongoose';
 
 export class AICategoryService extends AIConfigService {
   private readonly _langContent: PromptService = new PromptService();
@@ -49,13 +49,14 @@ export class AICategoryService extends AIConfigService {
     const message: string | null = response.choices[0].message?.content;
     let responseProcessed: any;
     responseProcessed = message;
-    if (message?.includes('{') && message?.includes('}')) {
-      responseProcessed = JSON.parse(message);
-      if (responseProcessed.questions.length === 0) return false;
-      return responseProcessed.questions;
+
+    try {
+      responseProcessed = JSON.parse(responseProcessed);
+    } catch (err) {
+      return false;
     }
 
-    return this.analyzeResponse(responseProcessed);
+    return this.analyzeResponse(responseProcessed) ? responseProcessed : false;
   }
 
   public async determinateWelcome(data: any): Promise<IContextResponses> {

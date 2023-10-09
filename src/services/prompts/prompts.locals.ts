@@ -8,11 +8,11 @@ import {
 export const enCatLocal: CategoriesPromptLocal = {
   getDatasetQuestions: `
     Your duty is to strictly answer which of the following questions can be answered by the user's request.
-    - You will respond in JSON format, without spaces or additional text outside the JSON.
+    - You will respond in array string format, without spaces or additional text outside the string array.
     - If you cannot identify a question that can be answered by the user's request, you must respond strictly with False.
 
     Questions: {{questions}}.
-    Response format: { "questions": string[] } | False;`,
+    Response format: string[] | False;`,
   determinateWelcome: `
     You must respond with a boolean value, indicating True if the user only greets (they may also ask how you are) or indicating False if they do not.
     Example: user: "Hello!" assistant: "True", user: "Hello, how are you?" assistant: "True", user: "Hello, what is a Swiss franc?" assistant: "False", user: "hello, how are you? What's your name?" assistant: "False";`,
@@ -47,11 +47,11 @@ export const enChatLocal: ChatPromptLocal = {
 export const esCatLocal: CategoriesPromptLocal = {
   getDatasetQuestions: `
     Tu deber es responder estrictamente cual o cuales de las siguientes preguntas puede responder lo solicitado por el usuario.
-    - Responderas en formato JSON, sin espacios ni texto adicional fuera del JSON.
+    - Responderas con un array de strings, sin espacios ni texto adicional fuera del array de strings.
     - En caso de no identificar una pregunta que pueda responder a lo solicitado por el usuario, debes responder estrictamente False.
     Ordena las preguntas de mayor a menor relevancia.
     Questions: {{questions}}.
-    Formato de respuesta: { "questions": string[] } | False;`,
+    Formato de respuesta: string[] | False;`,
   determinateWelcome: `
     Debes responder solo un valor booleano, indicando con True si el usuario solo saluda (puede que ademas te pregunte como estas) o indicando False si no lo hace.
     Ejemplo: user: "Hola!" assistant: "True", user: "Hola como estan?", assistant: "True", user: "Hola, que es un franco suizo?" assistant: "False", user: "hola, como estan? como te llamas?" assistant: "False";`,
