@@ -2,19 +2,25 @@ import { AI_MESSAGE_ACTION_TYPE } from '@dupin/dupin-knex';
 import { type IMessage } from '@dupin/mongoose';
 import amqp from 'amqplib';
 import { MessagesService } from '../messages/messages.service';
+import { AiMarketplacetService } from '../marketplace/marketplace.service';
 
 export class RabbitMQService {
   public channel!: amqp.Channel;
   private connection!: amqp.Connection;
   private readonly queueOut: string =
     process.env.RABBITMQ_QUEUE_OUT ?? 'default';
-
   private readonly queueIn: string = process.env.RABBITMQ_QUEUE_IN ?? 'default';
+  private dataportQueueOut: string =
+    process.env.RABBITMQ_QUEUE_DATAPORT_OUT || 'default';
+  private dataportQueueIn: string =
+    process.env.RABBITMQ_QUEUE_DATAPORT_IN || 'default';
   private readonly url: string = this.generateRabbitMQUrl();
   private readonly reconnectInterval: number =
     Number(process.env.RABBITMQ_RECONNECT_INTERVAL) || 5000;
 
   private readonly _messageService: MessagesService = new MessagesService();
+  private _aiDataportService: AiMarketplacetService = new AiMarketplacetService();
+
   private static instance: RabbitMQService | null = null;
   private _initPromise: Promise<void> | null = null;
 
@@ -44,6 +50,7 @@ export class RabbitMQService {
       this.connection = await amqp.connect(this.url);
       this.channel = await this.connection.createChannel();
       await this.channel.assertQueue(this.queueIn);
+      await this.channel.assertQueue(this.dataportQueueIn);
       await this.consumeMessages(async (msg) => {
         if (msg !== null) {
           try {
@@ -65,6 +72,23 @@ export class RabbitMQService {
             );
           }
           this.channel.ack(msg);
+        }
+      });
+      this.consumeAiMarketplace((msg) => {
+        try {
+          if (msg !== null) {
+            this._aiDataportService.customMarketplace(
+              JSON.parse(msg.content.toString())
+            );
+            this.channel.ack(msg);
+          }
+        } catch (err: any) {
+          if (msg !== null) {
+            this.channel.nack(msg);
+          }
+          throw new Error(
+            'Error processing message from RabbitMQ on consumeMessages: ' + err
+          );
         }
       });
     } catch (error) {
@@ -98,9 +122,22 @@ export class RabbitMQService {
     );
   }
 
+  public async sendMarketplaceResponse(payload: any) {
+    return this.channel.sendToQueue(
+      this.dataportQueueOut,
+      Buffer.from(JSON.stringify(payload))
+    );
+  }
+
   public async consumeMessages(
     consumeCallback: (msg: amqp.ConsumeMessage | null) => void
   ): Promise<amqp.Replies.Consume> {
     return await this.channel.consume(this.queueIn, consumeCallback);
+  }
+
+  public async consumeAiMarketplace(
+    consumeCallback: (msg: amqp.ConsumeMessage | null) => void
+  ) {
+    return this.channel.consume(this.dataportQueueIn, consumeCallback);
   }
 }
