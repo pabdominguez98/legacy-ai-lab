@@ -1,6 +1,6 @@
-import { OpenAI, type ClientOptions } from 'openai';
-import similarity from 'compute-cosine-similarity';
 import { type IAISession } from '@dupin/mongoose';
+import similarity from 'compute-cosine-similarity';
+import { OpenAI, type ClientOptions } from 'openai';
 import { SessionDAO } from '../dao/session/session.dao';
 
 const apiKey = process.env.OPENAI_API_KEY as string;
@@ -57,7 +57,7 @@ export class AIEmbeddingsService {
       maxSimilarity,
       category: categories[cosineSimilarities.indexOf(maxSimilarity)],
     });
-    if (maxSimilarity < 0.83) return null;
+    if (maxSimilarity < 0.8) return null;
     return categories[cosineSimilarities.indexOf(maxSimilarity)];
   };
 }

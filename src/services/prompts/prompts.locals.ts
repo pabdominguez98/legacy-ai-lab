@@ -10,6 +10,7 @@ export const enCatLocal: CategoriesPromptLocal = {
     Your duty is to strictly answer which of the following questions can be answered by the user's request.
     - You will respond in array string format, without spaces or additional text outside the string array.
     - If you cannot identify a question that can be answered by the user's request, you must respond strictly with False.
+    Example Response: ["question1", "question2"]
 
     Questions: {{questions}}.
     Response format: string[] | False;`,
@@ -35,21 +36,32 @@ export const enConLocal: ContextPromptLocal = {
 };
 
 export const enChatLocal: ChatPromptLocal = {
-  postProcessInstruction: `I am allowed to respond in {{language}}, based exclusively and only on the following contexts:
+  postProcessInstruction: `You will be presented with a context, and you should follow these steps using your conversation history to determine if the answer to the question is present:
+  1. Read the context and conversation history. Reason if the answer to the question is found in the context or conversation history.
+  2. If the answer to the question is found in the context or conversation history, respond with the answer.
+  3. It is allowed to respond to the client with a question for clarification if there are doubts, but do not abuse this.
+  4. If the answer to the question is NOT found in the context or conversation history, respond only with 'False.'
+  5. The language of the response should be the same as the client's last message.
+
   Context: """{{companyMetadataString}}"""\n
-  Conversation history: """{{history}}"""\n
-  At the end of my response, I should remain available for further questions.
-  If the response to the message "{{message}}" is NOT found in the context or conversation history, I will only respond with 'False'.
-  Response:\n`,
+  
+  Conversation_history: """{{history}}"""\n
+  
+  The response format will be:
+  Reasoning: The reasoning you use to arrive at the answer following the instructions.
+  Action: Action you will take.
+  Response: Final response to the client.\n`,
 };
 
 // Spanish
 export const esCatLocal: CategoriesPromptLocal = {
   getDatasetQuestions: `
     Tu deber es responder estrictamente cual o cuales de las siguientes preguntas puede responder lo solicitado por el usuario.
-    - Responderas con un array de strings, sin espacios ni texto adicional fuera del array de strings.
+    - Responderas con un array de string, sin espacios ni texto adicional fuera del array de strings.
     - En caso de no identificar una pregunta que pueda responder a lo solicitado por el usuario, debes responder estrictamente False.
     Ordena las preguntas de mayor a menor relevancia.
+    Example Response: ["question1", "question2"]
+
     Questions: {{questions}}.
     Formato de respuesta: string[] | False;`,
   determinateWelcome: `
@@ -73,10 +85,19 @@ export const esConLocal: ContextPromptLocal = {
 };
 
 export const esChatLocal: ChatPromptLocal = {
-  postProcessInstruction: `Tengo permitido responder en {{language}}, basado exclusivamente y solo en los siguientes contextos:
+  postProcessInstruction: `Se te presentara un contexto y tu historial de conversacion deberas seguir los siguientes pasos para poder determinar si se encuentra la respuesta a la pregunta:
+  1. Lee el contexto y el historial de conversacion. Razona si la respuesta a la pregunta se encuentra en el contexto o en el historial de conversacion.
+  2. Si la respuesta a la pregunta se encuentra en el contexto o en el historial de conversacion, responde con la respuesta.
+  3. Esta permitido responder al cliente con una pregunta para aclarar la consulta si hay dudas. Pero no abusar.
+  4. Si la respuesta a la pregunta NO se encuentra en el contexto o en el historial de conversacion, responde solo con 'False'.
+  5. El idioma de respuesta debera ser el mismo que el ultimo mensaje del cliente.
+
   Context: """{{companyMetadataString}}"""\n
+  
   Conversation_history: """{{history}}"""\n
-  Al finalizar mi respuesta debo quedar a disposicion para nuevas preguntas.
-  Si la respuesta al mensaje "{{message}}" NO se encuentra en el context o en el conversation_history respondere solo 'False'
-  Respuesta:\n`,
+  
+  El formato de respuesta sera:
+  Reasoning: razonamiento que usas para llegar a la respuesta siguiendo las instrucciones.
+  Action: accion que tomaras.
+  Response: respuesta final al cliente.\n`,
 };

@@ -2,6 +2,7 @@ import {
   type ChatCompletion,
   type ChatCompletionMessage,
 } from 'openai/resources/chat';
+import { parseAIResponseThinking } from '../prompts/parsers';
 import { PromptService } from '../prompts/prompts.services';
 import { AiChatCompletion } from './ai.chat.completion.service';
 import { AIConfigService } from './ai.config.service';
@@ -81,9 +82,12 @@ export class AIContextService extends AIConfigService {
         session,
       }
     );
+    const { response: aiResponse } = parseAIResponseThinking(
+      response.choices[0].message.content
+    );
     return {
       condition,
-      response: response.choices[0].message.content,
+      response: aiResponse ?? 'false',
     };
   }
 

@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.4.7] - 2023-10-10
+
+### Added
+
+- Now responses are being created based on reasoning, action, response prompt algorithm. This allows the AI to respond more accurately to the user's request and to be more consistent in its responses.
+- `parseAIResponseThinking` function was created to parse the AI response based on the new algorithm.
+
+### Fixed
+
+- Now IA follow intructions more accuratly. 
+- Goodbye or farewell validation is done when necessary, saving resources and improving performance.
+- Minimun similarity values are beign lowered to select categories when the user request is more complex or is not clear enought.
+
+### Changed
+
+- We update the version of the `@dupin/dupin-knex` module from `1.9.44` to the latest version `1.9.47`
+- We update the version of the `@dupin/mongoose` module from `0.9.16` to the latest version `0.9.18`
+
 ## [0.4.6] - 2023-10-05
 
 ### Fixed

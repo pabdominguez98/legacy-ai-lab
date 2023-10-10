@@ -346,11 +346,13 @@ export class AIChatService {
       );
     }
     console.log('La conversacion ya se ha dado la bienvenida');
-    await this.calculateCategory(
-      conversation.conversationUuid,
-      companyUuid,
-      session
-    );
+    if (!session.categoryUuid) {
+      await this.calculateCategory(
+        conversation.conversationUuid,
+        companyUuid,
+        session
+      );
+    }
     if (!session.categoryUuid) {
       const lastMessage = await this._messageOutService.getLastCustomerMessage(
         conversation.conversationUuid
@@ -439,11 +441,15 @@ export class AIChatService {
       message: userQuestion,
       session,
     });
-    const isGoodbye = await this.determinateGoodbye(
-      userQuestion,
-      userQuestionLanguage || session.language,
-      session
-    );
+    let isGoodbye: string | boolean = false;
+    if (getLastMessages.data.some((i: any) => i.fromMe)) {
+      // If the ai respond yet, i need to determinate if the user is saying goodbye
+      isGoodbye = await this.determinateGoodbye(
+        userQuestion,
+        userQuestionLanguage || session.language,
+        session
+      );
+    }
     if (isGoodbye) {
       console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
       return {
@@ -454,7 +460,7 @@ export class AIChatService {
       };
     }
     const getQAFromCategory: IDataPaginator<Document<IAIContext>> =
-      await this._contextDAO.getQAByCategoryUuid(session.categoryUuid, 0, 10);
+      await this._contextDAO.getQAByCategoryUuid(session.categoryUuid, 0, 100);
     getQAFromCategory.data.forEach((i: any) => {
       questionListFromCategory = [...questionListFromCategory, i.question];
     });
@@ -468,7 +474,7 @@ export class AIChatService {
     );
     if (Array.isArray(selectedQuestions)) {
       // selectedQuestions must be only the most relevant question.
-      selectedQuestions = [...selectedQuestions.slice(0, 3)];
+      selectedQuestions = [...selectedQuestions.slice(0, 4)];
     }
     const getCompanyQuestionData: IAIContext[] =
       await this._contextDAO.getCompanyQuestionData(
