@@ -1,7 +1,7 @@
-import { AIConfigService } from './ai.config.service';
-import { SessionDAO } from '../dao/session/session.dao';
-import { type IInputCompletionService } from './ai.interfaces';
 import { type ChatCompletion } from 'openai/resources/chat';
+import { SessionDAO } from '../dao/session/session.dao';
+import { AIConfigService } from './ai.config.service';
+import { type IInputCompletionService } from './ai.interfaces';
 
 export class AiChatCompletion extends AIConfigService {
   private readonly _sessionDAO: SessionDAO = new SessionDAO();
@@ -22,9 +22,8 @@ export class AiChatCompletion extends AIConfigService {
       {
         model: data.model,
         messages: data.messagesToSend,
-        temperature: 0.1,
-        presence_penalty: 1,
-        frequency_penalty: 1,
+        temperature: 0,
+        frequency_penalty: 2,
         stop: data.stopSequences ? data.stopSequences : [],
       }
     );

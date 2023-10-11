@@ -5,9 +5,7 @@ import {
 import { RabbitMQService } from '../rabbitmq/rabbitmq.service';
 
 export class AiMarketplacetService {
-  constructor() {}
-
-  public async customMarketplace(payload: any) {
+  public async customMarketplace(payload: any): Promise<null> {
     const _rabbitService = RabbitMQService.getInstance();
     await _rabbitService.init();
     switch (payload.action?.channel) {

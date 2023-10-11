@@ -36,21 +36,21 @@ export const enConLocal: ContextPromptLocal = {
 };
 
 export const enChatLocal: ChatPromptLocal = {
-  postProcessInstruction: `You will be presented with a context, and you should follow these steps using your conversation history to determine if the answer to the question is present:
-  1. Read the context and conversation history. Reason if the answer to the question is found in the context or conversation history.
-  2. If the answer to the question is found in the context or conversation history, respond with the answer.
-  3. It is allowed to respond to the client with a question for clarification if there are doubts, but do not abuse this.
-  4. If the answer to the question is NOT found in the context or conversation history, respond only with 'False.'
-  5. The language of the response should be the same as the client's last message.
+  postProcessInstruction: `You will be presented with a context, and you should follow these steps before responding in your conversation history:
+  1. Read the context and conversation history. Determine if the answer to the question can be found in the context or the conversation history.
+  2. It is permissible to respond to the customer with a question to clarify the inquiry if there are doubts, but avoid overusing this.
+  3. If the answer to the question is NOT found in the context or conversation history, respond with 'False' only.
+  4. The response language should be the same as the customer's last message.
+  5. Write in a clear and friendly tone. Paraphrase to sound more natural, and occasionally, you can use emojis.
 
   Context: """{{companyMetadataString}}"""\n
-  
+
   Conversation_history: """{{history}}"""\n
-  
+
   The response format will be:
-  Reasoning: The reasoning you use to arrive at the answer following the instructions.
-  Action: Action you will take.
-  Response: Final response to the client.\n`,
+  Reasoning: The reasoning you used to arrive at the response following the instructions.
+  Action: The action you will take.
+  Response: The final response to the customer.\n`,
 };
 
 // Spanish
@@ -85,17 +85,18 @@ export const esConLocal: ContextPromptLocal = {
 };
 
 export const esChatLocal: ChatPromptLocal = {
-  postProcessInstruction: `Se te presentara un contexto y tu historial de conversacion deberas seguir los siguientes pasos para poder determinar si se encuentra la respuesta a la pregunta:
+  postProcessInstruction: `Se te presentara un contexto y tu historial de conversacion deberas seguir los siguientes pasos antes de responder:
   1. Lee el contexto y el historial de conversacion. Razona si la respuesta a la pregunta se encuentra en el contexto o en el historial de conversacion.
-  2. Si la respuesta a la pregunta se encuentra en el contexto o en el historial de conversacion, responde con la respuesta.
-  3. Esta permitido responder al cliente con una pregunta para aclarar la consulta si hay dudas. Pero no abusar.
-  4. Si la respuesta a la pregunta NO se encuentra en el contexto o en el historial de conversacion, responde solo con 'False'.
-  5. El idioma de respuesta debera ser el mismo que el ultimo mensaje del cliente.
-
+  2. Esta permitido responder al cliente con una pregunta para aclarar la consulta si hay dudas. Pero no abusar.
+  3. Si la respuesta a la pregunta NO se encuentra en el contexto o en el historial de conversacion, responde solo con 'False'.
+  4. El idioma de respuesta debera ser el mismo que el ultimo mensaje del cliente.
+  5. Escribe en tono claro y amable. Parafrasea para sonar mas natural y de vez en cuando puedes usar emojis.
+  6. Por motivos de privacidad evita colocar nombres de personas que esten en el contexto. Todo lo demas del contexto es publico.
+  
   Context: """{{companyMetadataString}}"""\n
   
   Conversation_history: """{{history}}"""\n
-  
+
   El formato de respuesta sera:
   Reasoning: razonamiento que usas para llegar a la respuesta siguiendo las instrucciones.
   Action: accion que tomaras.

@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.4.9] - 2023-10-11
+
+### Added
+
+- Now the AI when not found questions in a category and metainformation of the session is empty (&& condition) recalculate the second most similar category and try to find questions in it. If it does not find questions in the second category it will decouple conversation.
+
+### Changed
+
+- Improve prompt response to sound more natural and human in a friendly and clear tone.
+- Now AI cannot say names of people in the company if the context say that.
+
 ## [0.4.8] - 2023-10-10
 
 ### Added

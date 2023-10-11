@@ -150,6 +150,35 @@ export class AIChatService {
     return category;
   }
 
+  private async reselectAndChangeCategory(
+    conversationUuid: string,
+    companyUuid: string,
+    actualSession: IAISession
+  ): Promise<IDetermineCategoryResponse> {
+    console.log('Se comienza validando si existe categoria.');
+    const lastCategory = actualSession.categoryUuid;
+    const messagesOrdered =
+      await this.getLastCustomerOrderedMessages(conversationUuid);
+    const listCategories =
+      await this._categoryDAO.getCompanyCategories(companyUuid);
+    const filteredCategories = listCategories.data.filter(
+      (i: any) => i.categoryUuid !== lastCategory
+    );
+    const categoryKeywords = await this.getCategoryKeywords(filteredCategories);
+    const category: IDetermineCategoryResponse = await this.determineCategory(
+      actualSession,
+      categoryKeywords,
+      messagesOrdered
+    );
+    await this.updateSessionCategory(
+      actualSession,
+      listCategories,
+      category.category
+    );
+    console.log({ secondCategorySelection: category });
+    return category;
+  }
+
   /**
    * It takes care of getting a welcome message for the user in case the conversation
    * has not started and determines a category for the conversation.
@@ -476,35 +505,91 @@ export class AIChatService {
       // selectedQuestions must be only the most relevant question.
       selectedQuestions = [...selectedQuestions.slice(0, 4)];
     }
-    const getCompanyQuestionData: IAIContext[] =
+    let getCompanyQuestionData: IAIContext[] =
       await this._contextDAO.getCompanyQuestionData(
         session.categoryUuid,
         selectedQuestions
       );
-    const fileContextAsociated = this.getFilesPropsFromContext(
+    let fileContextAsociated = this.getFilesPropsFromContext(
       getCompanyQuestionData
     );
     console.log({ fileContextAsociated });
-    const questionsMetaUuids: string[] = getCompanyQuestionData.map(
+    let questionsMetaUuids: string[] = getCompanyQuestionData.map(
       (i: any) => i.contextUuid
     );
-    const findAndUpdateSessionMetaInfo: IAISession =
+    let findAndUpdateSessionMetaInfo: IAISession =
       await this._sessionDAO.getAndUpdateMetaInfo(
         session.sessionUuid,
         questionsMetaUuids
       );
 
-    const contextsUuids: string[] =
-      findAndUpdateSessionMetaInfo.metaInformation;
+    let contextsUuids: string[] = findAndUpdateSessionMetaInfo.metaInformation;
     if (!selectedQuestions) {
       if (session.metaInformation.length === 0) {
-        return {
-          success: false,
-          data: 'Non available',
-          score: 0,
-          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
-        };
+        // Retry category selection and question selection and if not found again decouple
+        const categoryResponse = await this.reselectAndChangeCategory(
+          conversationData.conversationUuid,
+          conversationData.company.companyUuid,
+          session
+        );
+        if (!categoryResponse.success) {
+          return {
+            success: false,
+            data: 'Non available',
+            score: 0,
+            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
+          };
+        }
+        const getQAFromCategory: IDataPaginator<Document<IAIContext>> =
+          await this._contextDAO.getQAByCategoryUuid(
+            session.categoryUuid,
+            0,
+            100
+          );
+        getQAFromCategory.data.forEach((i: any) => {
+          questionListFromCategory = [...questionListFromCategory, i.question];
+        });
+        selectedQuestions = await exectWithRetry<SelectedQuestions>(
+          this._aiCategoryService.getDataSetQuestions.bind(
+            this._aiCategoryService
+          ),
+          {
+            availableQuestions: questionListFromCategory,
+            contextCuestion: userQuestion,
+            session,
+          }
+        );
+        if (Array.isArray(selectedQuestions)) {
+          selectedQuestions = [...selectedQuestions.slice(0, 4)];
+          getCompanyQuestionData =
+            await this._contextDAO.getCompanyQuestionData(
+              session.categoryUuid,
+              selectedQuestions
+            );
+          fileContextAsociated = this.getFilesPropsFromContext(
+            getCompanyQuestionData
+          );
+          console.log({ fileContextAsociated });
+          questionsMetaUuids = getCompanyQuestionData.map(
+            (i: any) => i.contextUuid
+          );
+          findAndUpdateSessionMetaInfo =
+            await this._sessionDAO.getAndUpdateMetaInfo(
+              session.sessionUuid,
+              questionsMetaUuids
+            );
+          console.log({ questionsMetaUuids });
+          contextsUuids = questionsMetaUuids;
+        } else {
+          return {
+            success: false,
+            data: 'Non available',
+            score: 0,
+            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
+          };
+        }
       }
+      console.log({ contextsUuids });
       const getMoreBasedMetadataAnswers: IAIContext[] =
         await this._contextDAO.getCompanyQuestionDataMetaInfo(contextsUuids);
       getMoreBasedMetadataAnswers.forEach((i: IAIContext) => {
