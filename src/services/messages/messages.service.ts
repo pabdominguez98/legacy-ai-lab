@@ -8,6 +8,7 @@ import {
 import { AIChatService } from '../openai/ai.chat.service';
 import { type IGeneratedResponse } from '../openai/ai.interfaces';
 import { type IConversationExtended } from './messages.interfaces';
+import { v4 as uuidv4 } from 'uuid';
 
 export class MessagesService {
   private readonly _aiChatService: AIChatService = new AIChatService();
@@ -65,7 +66,7 @@ export class MessagesService {
     const lastMessage: IMessage =
       await this.getLastCustomerMessage(conversationUuid);
     return {
-      messageUuid: lastMessage.messageUuid,
+      messageUuid: uuidv4(),
       companyUuid: lastMessage.companyUuid,
       providerUuid: lastMessage.providerUuid,
       agentUuid: lastMessage.agentUuid ?? null,
