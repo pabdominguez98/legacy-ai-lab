@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.4.12] - 2023-10-12
+
+### Fix
+
+- Use string array representation in question retriever prompt to force ai select the entire question string.
+
 ## [0.4.10] - 2023-10-11
 
 ### Fix

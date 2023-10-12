@@ -22,9 +22,7 @@ export class AICategoryService extends AIConfigService {
   ): Promise<SelectedQuestions> {
     const { availableQuestions, contextCuestion, session } = data;
     let questions: string = '';
-    availableQuestions.forEach((i: string) => {
-      questions = `${questions},${i}`;
-    });
+    questions = JSON.stringify(availableQuestions);
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'system',
