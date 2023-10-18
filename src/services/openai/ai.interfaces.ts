@@ -37,12 +37,14 @@ export interface IInputCompletionService {
   model: string;
   session: IAISession;
   stopSequences?: string[];
+  customOpenAiKey?: string;
 }
 
 export interface IRequestDataSetQuestion {
   availableQuestions: string[];
   contextCuestion: string;
   session: IAISession;
+  customOpenAiKey: string;
 }
 
 export type SelectedQuestions = boolean | string[];

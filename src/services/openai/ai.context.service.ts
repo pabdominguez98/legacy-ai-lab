@@ -1,3 +1,4 @@
+import { IAISession } from '@dupin/mongoose';
 import {
   type ChatCompletion,
   type ChatCompletionMessage,
@@ -13,10 +14,12 @@ export class AIContextService extends AIConfigService {
   private readonly _openAiChatCompletion: AiChatCompletion =
     new AiChatCompletion();
 
-  public async getAwaitDerivationResponse(
-    data: any
-  ): Promise<IContextResponses> {
-    const { companyName, session } = data;
+  public async getAwaitDerivationResponse(data: {
+    companyName: string;
+    session: IAISession;
+    customOpenAiKey: string;
+  }): Promise<IContextResponses> {
+    const { companyName, session, customOpenAiKey } = data;
     const condition: string = this._langContent
       .getConPrompts(session.language)
       .getAwaitAgentResponse.replace(/{{companyName}}/g, companyName);
@@ -29,8 +32,9 @@ export class AIContextService extends AIConfigService {
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel as string,
         session,
+        customOpenAiKey,
       }
     );
     return {
@@ -39,13 +43,21 @@ export class AIContextService extends AIConfigService {
     };
   }
 
-  public async getResponseWoCat(data: any): Promise<IContextResponses> {
+  public async getResponseWoCat(data: {
+    instruction: string;
+    session: IAISession;
+    conversationDataSet: ChatCompletionMessage[];
+    userLanguage: string;
+    companyMetadataString: string;
+    customOpenAiKey: string;
+  }): Promise<IContextResponses> {
     const {
       instruction,
       session,
       conversationDataSet,
       userLanguage,
       companyMetadataString,
+      customOpenAiKey,
     } = data;
     const condition: string = this._langContent.getChatPrompts(
       session.language
@@ -62,7 +74,8 @@ export class AIContextService extends AIConfigService {
           .replace(/{{companyMetadataString}}/g, companyMetadataString)
           .replace(
             /{{message}}/g,
-            conversationDataSet[conversationDataSet.length - 1].content
+            conversationDataSet[conversationDataSet.length - 1]
+              .content as string
           )
           .replace(
             /{{history}}/g,
@@ -78,8 +91,9 @@ export class AIContextService extends AIConfigService {
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel as string,
         session,
+        customOpenAiKey,
       }
     );
     const { response: aiResponse } = parseAIResponseThinking(
@@ -91,24 +105,31 @@ export class AIContextService extends AIConfigService {
     };
   }
 
-  public async getWelcomeMessage(data: any): Promise<IContextResponses> {
-    const { agentName, companyName, message, session } = data;
-
+  public async getWelcomeMessage(data: {
+    customOpenAiKey: string;
+    message: string;
+    aiAgentName: string;
+    companyName: string;
+    session: IAISession;
+  }): Promise<IContextResponses> {
+    const { aiAgentName, companyName, message, session, customOpenAiKey } =
+      data;
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
         content: this._langContent
           .getConPrompts(session.language)
           .getWelcomeMessage_system.replace(/{{companyName}}/g, companyName)
-          .replace(/{{agentName}}/g, agentName)
+          .replace(/{{agentName}}/g, aiAgentName)
           .replace(/{{message}}/g, message),
       },
     ];
     const response: ChatCompletion =
       await this._openAiChatCompletion.openAiChatCompletion({
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel as string,
         session,
+        customOpenAiKey,
       });
     const completion = response.choices[0].message?.content;
     if (completion?.includes('{') && completion.includes('}')) {
@@ -120,9 +141,15 @@ export class AIContextService extends AIConfigService {
     };
   }
 
-  public async getWelcomeMessageWithCat(data: any): Promise<IContextResponses> {
-    const { agentName, companyName, session, language } = data;
-
+  public async getWelcomeMessageWithCat(data: {
+    session: IAISession;
+    language: string;
+    aiAgentName: string;
+    companyName: string;
+    customOpenAiKey: string;
+  }): Promise<IContextResponses> {
+    const { session, language, customOpenAiKey, companyName, aiAgentName } =
+      data;
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
@@ -132,16 +159,17 @@ export class AIContextService extends AIConfigService {
             /{{companyName}}/g,
             companyName
           )
-          .replace(/{{agentName}}/g, agentName)
+          .replace(/{{agentName}}/g, aiAgentName)
           .replace(/{{language}}/g, language),
       },
     ];
     const response: ChatCompletion =
       await this._openAiChatCompletion.openAiChatCompletion({
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel as string,
         session,
         stopSequences: ['.', '¿'],
+        customOpenAiKey,
       });
     const completion = response.choices[0].message?.content;
 

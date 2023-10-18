@@ -20,7 +20,8 @@ export class AICategoryService extends AIConfigService {
   public async getDataSetQuestions(
     data: IRequestDataSetQuestion
   ): Promise<SelectedQuestions> {
-    const { availableQuestions, contextCuestion, session } = data;
+    const { availableQuestions, contextCuestion, session, customOpenAiKey } =
+      data;
     let questions: string = '';
     questions = JSON.stringify(availableQuestions);
     const messagesToSend: ChatCompletionMessage[] = [
@@ -43,6 +44,7 @@ export class AICategoryService extends AIConfigService {
         messagesToSend,
         model: session.sessionAiModel as string,
         session,
+        customOpenAiKey,
       });
     const message: string | null = response.choices[0].message?.content;
     let responseProcessed: any;
@@ -57,8 +59,12 @@ export class AICategoryService extends AIConfigService {
     return this.analyzeResponse(responseProcessed) ? responseProcessed : false;
   }
 
-  public async determinateWelcome(data: any): Promise<IContextResponses> {
-    const { message, session } = data;
+  public async determinateWelcome(data: {
+    message: string;
+    session: IAISession;
+    customOpenAiKey: string;
+  }): Promise<IContextResponses> {
+    const { message, session, customOpenAiKey } = data;
 
     const condition = this._langContent.getCategoryPrompts(
       session.language
@@ -76,8 +82,9 @@ export class AICategoryService extends AIConfigService {
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel!,
         session,
+        customOpenAiKey,
       }
     );
     const responseProcessed: any = response.choices[0].message.content;
@@ -96,8 +103,12 @@ export class AICategoryService extends AIConfigService {
    * @returns
    */
 
-  public async determineLanguage(data: any): Promise<string | boolean> {
-    const { message, session } = data;
+  public async determineLanguage(data: {
+    message: string;
+    session: IAISession;
+    customOpenAiKey: string;
+  }): Promise<string | boolean> {
+    const { message, session, customOpenAiKey } = data;
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
@@ -112,8 +123,9 @@ export class AICategoryService extends AIConfigService {
     const response: ChatCompletion =
       await this._openAiChatCompletion.openAiChatCompletion({
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel!,
         session,
+        customOpenAiKey,
       });
     const content: any = response.choices[0].message?.content;
     console.log({ userLanguage: content });
@@ -122,12 +134,13 @@ export class AICategoryService extends AIConfigService {
     return content;
   }
 
-  public async determinateGoodbye(data: any): Promise<string | boolean> {
-    const {
-      message,
-      session,
-      language,
-    }: { message: string; session: IAISession; language: string } = data;
+  public async determinateGoodbye(data: {
+    message: string;
+    session: IAISession;
+    language: string;
+    customOpenAiKey: string;
+  }): Promise<string | boolean> {
+    const { message, session, language, customOpenAiKey } = data;
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
@@ -142,6 +155,7 @@ export class AICategoryService extends AIConfigService {
         messagesToSend,
         model: session.sessionAiModel as string,
         session,
+        customOpenAiKey,
       });
     const content: any = response.choices[0].message?.content;
     console.log({ goodbyeResponse: content });

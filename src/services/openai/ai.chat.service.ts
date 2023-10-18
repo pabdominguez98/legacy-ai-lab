@@ -17,6 +17,7 @@ import {
 } from 'openai/resources/chat';
 import { type IDataPaginator } from '../../common/types';
 import { exectWithRetry } from '../../common/utils/retries.backoff';
+import { CryptoService } from '../crypto/crypto.service';
 import { CategoryDAO } from '../dao/category/category.dao';
 import { ContextDAO } from '../dao/context/context.dao';
 import { ConversationDAO } from '../dao/conversation/conversation.dao';
@@ -36,6 +37,7 @@ import {
 } from './ai.interfaces';
 
 export class AIChatService {
+  private readonly _cryptoService: CryptoService = new CryptoService();
   private readonly _langContent: PromptService = new PromptService();
   private readonly _sessionDAO: SessionDAO = new SessionDAO();
   private readonly _messageDAO: MessageDAO = new MessageDAO();
@@ -54,6 +56,7 @@ export class AIChatService {
     new AIEmbeddingsService();
 
   private readonly CURRENT_WAITER_BLOCK: boolean;
+  private customOpenAiKey: string | null = null;
   constructor() {
     this.CURRENT_WAITER_BLOCK = process.env.CURRENT_WAITER_BLOCK !== 'false';
   }
@@ -110,6 +113,27 @@ export class AIChatService {
     }
 
     if (
+      conversation.company.openAiPrivateKey &&
+      conversation.company.openAIKey
+    ) {
+      console.info(
+        'Setting private key to company' + conversation.company.name
+      );
+      try {
+        this.customOpenAiKey = this._cryptoService.decrypt(
+          conversation.company.openAIKey
+        );
+      } catch (err: any) {
+        return {
+          success: false,
+          data: 'Error when trying to decrypt openai private key',
+          score: 0,
+          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
+        };
+      }
+    }
+
+    if (
       !actualSession.categoryUuid ||
       (!actualSession.isWelcomed &&
         conversation.closedType === ClosedType.SYSTEM)
@@ -126,7 +150,8 @@ export class AIChatService {
   private async calculateCategory(
     conversationUuid: string,
     companyUuid: string,
-    actualSession: IAISession
+    actualSession: IAISession,
+    customOpenAiKey: string | null
   ): Promise<IDetermineCategoryResponse> {
     console.log('Se comienza validando si existe categoria.');
     const messagesOrdered =
@@ -139,7 +164,8 @@ export class AIChatService {
     const category: IDetermineCategoryResponse = await this.determineCategory(
       actualSession,
       categoryKeywords,
-      messagesOrdered
+      messagesOrdered,
+      customOpenAiKey
     );
     await this.updateSessionCategory(
       actualSession,
@@ -153,7 +179,8 @@ export class AIChatService {
   private async reselectAndChangeCategory(
     conversationUuid: string,
     companyUuid: string,
-    actualSession: IAISession
+    actualSession: IAISession,
+    customOpenAiKey: string | null
   ): Promise<IDetermineCategoryResponse> {
     console.log('Se comienza validando si existe categoria.');
     const lastCategory = actualSession.categoryUuid;
@@ -168,7 +195,8 @@ export class AIChatService {
     const category: IDetermineCategoryResponse = await this.determineCategory(
       actualSession,
       categoryKeywords,
-      messagesOrdered
+      messagesOrdered,
+      customOpenAiKey
     );
     await this.updateSessionCategory(
       actualSession,
@@ -197,7 +225,8 @@ export class AIChatService {
       const categoryResponse = await this.calculateCategory(
         conversation.conversationUuid,
         companyUuid,
-        session
+        session,
+        this.customOpenAiKey
       );
       await this._sessionDAO.update(session.sessionUuid, { isWelcomed: true });
       console.log('Se actualizo la sesion revivida');
@@ -207,7 +236,8 @@ export class AIChatService {
       if (!categoryResponse.success) {
         const isWelcomeMessage = await this.determinateWelcome(
           session,
-          messagesOrdered
+          messagesOrdered,
+          this.customOpenAiKey
         );
         if (!isWelcomeMessage)
           return {
@@ -219,8 +249,7 @@ export class AIChatService {
         const iaWelcomeResponse = await exectWithRetry<IContextResponses>(
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
           {
-            agentName: conversation.company?.aiAgentName,
-            companyName: conversation.company?.name,
+            company: conversation.company,
             message: messagesOrdered,
             session,
           }
@@ -247,6 +276,7 @@ export class AIChatService {
         {
           message: lastMessage.content,
           session,
+          company: conversation.company,
         }
       );
       const iaWelcomeResponse = await exectWithRetry<IContextResponses>(
@@ -254,8 +284,7 @@ export class AIChatService {
           this._aiContextService
         ),
         {
-          agentName: conversation.company?.aiAgentName,
-          companyName: conversation.company?.name,
+          company: conversation.company,
           language: userQuestionLanguage || session.language,
           session,
         }
@@ -283,7 +312,8 @@ export class AIChatService {
       await this.calculateCategory(
         conversation.conversationUuid,
         companyUuid,
-        session
+        session,
+        this.customOpenAiKey
       );
       await this._sessionDAO.update(session.sessionUuid, { isWelcomed: true });
       console.log('Se actualizo la sesion');
@@ -295,7 +325,8 @@ export class AIChatService {
         console.log('NO SE ENCONTRO CATEGORIA O LA MISMA ES NULL');
         const isWelcomeMessage = await this.determinateWelcome(
           session,
-          messagesOrdered
+          messagesOrdered,
+          this.customOpenAiKey
         );
         if (!isWelcomeMessage) {
           return {
@@ -311,8 +342,7 @@ export class AIChatService {
         const iaWelcomeResponse = await exectWithRetry<IContextResponses>(
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
           {
-            agentName: conversation.company?.aiAgentName,
-            companyName: conversation.company?.name,
+            company: conversation.company,
             message: messagesOrdered,
             session,
           }
@@ -340,6 +370,7 @@ export class AIChatService {
         {
           message: lastMessage.content,
           session,
+          company: conversation.company,
         }
       );
       const iaWelcomeResponse = await exectWithRetry<IContextResponses>(
@@ -347,8 +378,7 @@ export class AIChatService {
           this._aiContextService
         ),
         {
-          agentName: conversation.company?.aiAgentName,
-          companyName: conversation.company?.name,
+          company: conversation.company,
           language: userQuestionLanguage || session.language,
           session,
         }
@@ -379,7 +409,8 @@ export class AIChatService {
       await this.calculateCategory(
         conversation.conversationUuid,
         companyUuid,
-        session
+        session,
+        this.customOpenAiKey
       );
     }
     if (!session.categoryUuid) {
@@ -391,12 +422,14 @@ export class AIChatService {
         {
           message: lastMessage.content as string,
           session,
+          company: conversation.company,
         }
       );
       const isGoodbye = await this.determinateGoodbye(
         lastMessage.content as string,
         userQuestionLanguage || session.language,
-        session
+        session,
+        this.customOpenAiKey
       );
       if (isGoodbye) {
         console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
@@ -450,7 +483,8 @@ export class AIChatService {
     await this.calculateCategory(
       conversationData.conversationUuid,
       conversationData.company.companyUuid,
-      session
+      session,
+      this.customOpenAiKey
     );
     const generateUserQAndAList: ChatCompletionMessage[] | any =
       getLastMessages.data.reverse().map((i: any) => {
@@ -469,6 +503,7 @@ export class AIChatService {
     >(this._aiCategoryService.determineLanguage.bind(this._aiCategoryService), {
       message: userQuestion,
       session,
+      customOpenAiKey: this.customOpenAiKey,
     });
     let isGoodbye: string | boolean = false;
     if (getLastMessages.data.some((i: any) => i.fromMe)) {
@@ -476,7 +511,8 @@ export class AIChatService {
       isGoodbye = await this.determinateGoodbye(
         userQuestion,
         userQuestionLanguage || session.language,
-        session
+        session,
+        this.customOpenAiKey
       );
     }
     if (isGoodbye) {
@@ -499,6 +535,7 @@ export class AIChatService {
         availableQuestions: questionListFromCategory,
         contextCuestion: userQuestion,
         session,
+        customOpenAiKey: this.customOpenAiKey,
       }
     );
     if (Array.isArray(selectedQuestions)) {
@@ -530,7 +567,8 @@ export class AIChatService {
         const categoryResponse = await this.reselectAndChangeCategory(
           conversationData.conversationUuid,
           conversationData.company.companyUuid,
-          session
+          session,
+          this.customOpenAiKey
         );
         if (!categoryResponse.success) {
           return {
@@ -557,6 +595,7 @@ export class AIChatService {
             availableQuestions: questionListFromCategory,
             contextCuestion: userQuestion,
             session,
+            customOpenAiKey: this.customOpenAiKey,
           }
         );
         if (Array.isArray(selectedQuestions)) {
@@ -610,6 +649,7 @@ export class AIChatService {
           conversationDataSet: generateUserQAndAList,
           companyMetadataString,
           userLanguage: userQuestionLanguage || session.language,
+          customOpenAiKey: this.customOpenAiKey,
         }
       );
       const responseAnalysis: boolean = this._aiCategoryService.analyzeResponse(
@@ -660,6 +700,7 @@ export class AIChatService {
         conversationDataSet: generateUserQAndAList,
         companyMetadataString,
         userLanguage: userQuestionLanguage || session.language,
+        customOpenAiKey: this.customOpenAiKey,
       }
     );
     const responseAnalysis: boolean = this._aiCategoryService.analyzeResponse(
@@ -756,7 +797,8 @@ export class AIChatService {
   private async determinateGoodbye(
     message: string,
     language: string,
-    session: IAISession
+    session: IAISession,
+    customOpenAiKey: string | null
   ): Promise<string | boolean> {
     const isGoodbye = await exectWithRetry<string | boolean>(
       this._aiCategoryService.determinateGoodbye.bind(this._aiCategoryService),
@@ -764,6 +806,7 @@ export class AIChatService {
         message,
         language,
         session,
+        customOpenAiKey,
       }
     );
     if (!isGoodbye) return false;
@@ -772,7 +815,8 @@ export class AIChatService {
 
   private async determinateWelcome(
     session: IAISession,
-    messagesOrdered: string
+    messagesOrdered: string,
+    customOpenAiKey: string | null
   ): Promise<boolean> {
     console.log({ messagesOrdered });
     const result = await exectWithRetry<IContextResponses>(
@@ -780,6 +824,7 @@ export class AIChatService {
       {
         message: messagesOrdered,
         session,
+        customOpenAiKey,
       }
     );
     return !!result.response;
@@ -797,7 +842,8 @@ export class AIChatService {
   private async determineCategory(
     session: IAISession,
     categoryKeywords: string[],
-    message: string
+    message: string,
+    customOpenAiKey: string | null
   ): Promise<IDetermineCategoryResponse> {
     const category = await exectWithRetry(
       this._embeddingsService.selectCategory.bind(this._embeddingsService),
@@ -805,6 +851,7 @@ export class AIChatService {
         categories: categoryKeywords,
         message,
         session,
+        customOpenAiKey,
       }
     );
     if (!category) {

@@ -1,30 +1,36 @@
+import { AI_MARKETPLACE_ENTRY } from '@dupin/dupin-knex/dist/interfaces/ai/Ai.interfaces';
 import {
-  AI_CHANNEL_ENTRY,
-  MARKETPLACE_ACTION_TYPE,
-} from '@dupin/dupin-knex/dist/interfaces/ai/Ai.interfaces';
+  AIMeliService,
+  IMarketplaceQuestionWithAction,
+} from '../openai/usecases/meli/ai.meli.service';
 import { RabbitMQService } from '../rabbitmq/rabbitmq.service';
 
 export class AiMarketplacetService {
-  public async customMarketplace(payload: any): Promise<null> {
-    const _rabbitService = RabbitMQService.getInstance();
-    await _rabbitService.init();
-    switch (payload.action?.channel) {
-      case AI_CHANNEL_ENTRY.MARKETPLACE:
-        console.log(payload);
-        Object.assign(payload, {
-          responsePayload: 'Respuesta',
-          action: {
-            channel: AI_CHANNEL_ENTRY.MARKETPLACE,
-            actionType: MARKETPLACE_ACTION_TYPE.MKP_SEND,
-          },
-        });
-        await _rabbitService.sendMarketplaceResponse(payload);
+  private _meliService: AIMeliService;
+  constructor() {
+    this._meliService = new AIMeliService();
+  }
+  public async customMarketplace(
+    payload: IMarketplaceQuestionWithAction
+  ): Promise<null> {
+    try {
+      const _rabbitService = RabbitMQService.getInstance();
+      await _rabbitService.init();
 
-        break;
-
-      default:
-        break;
+      switch (payload.action?.channel) {
+        case AI_MARKETPLACE_ENTRY.MERCADOLIBRE:
+          console.log(payload);
+          const response = await this._meliService.processQuestion(payload);
+          await _rabbitService.sendMarketplaceResponse(response);
+          break;
+        default:
+          break;
+      }
+      return null;
+    } catch (err) {
+      // TODO: // Return a proper error
+      console.error(err);
+      return null;
     }
-    return null;
   }
 }
