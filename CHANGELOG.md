@@ -5,16 +5,6 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
-## [0.5.0] - 2023-10-18
-
-### Added
-
-- Mercadolibre integration and prompts.
-    - Meli AI response parser
-    - Meli service
-- Custom API Token integration.
-- Pricing per K token calculation into embeddings calculation, meli integration and chat service complations.
-
 ## [0.4.12] - 2023-10-12
 
 ### Fix
@@ -44,6 +34,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 - Change the queue of rabbit to accept the marketplace income payload
 
+
 ## [0.4.7] - 2023-10-10
 
 ### Added
@@ -53,7 +44,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 
 ### Fixed
 
-- Now IA follow intructions more accuratly.
+- Now IA follow intructions more accuratly. 
 - Goodbye or farewell validation is done when necessary, saving resources and improving performance.
 - Minimun similarity values are beign lowered to select categories when the user request is more complex or is not clear enought.
 

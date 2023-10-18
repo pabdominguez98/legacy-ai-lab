@@ -3,7 +3,6 @@ import { type IMessage } from '@dupin/mongoose';
 import amqp from 'amqplib';
 import { AiMarketplacetService } from '../marketplace/marketplace.service';
 import { MessagesService } from '../messages/messages.service';
-import { IMarketplaceQuestionWithActionResponse } from '../openai/usecases/meli/ai.meli.service';
 
 export class RabbitMQService {
   public channel!: amqp.Channel;
@@ -127,9 +126,7 @@ export class RabbitMQService {
     );
   }
 
-  public async sendMarketplaceResponse(
-    payload: IMarketplaceQuestionWithActionResponse
-  ): Promise<boolean> {
+  public async sendMarketplaceResponse(payload: any): Promise<boolean> {
     return this.channel.sendToQueue(
       this.dataportQueueOut,
       Buffer.from(JSON.stringify(payload))

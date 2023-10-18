@@ -1,7 +1,6 @@
 import { type IAISession } from '@dupin/mongoose';
 import similarity from 'compute-cosine-similarity';
 import { OpenAI, type ClientOptions } from 'openai';
-import { calculatePriceToken } from '../../common/utils/ai.utils';
 import { SessionDAO } from '../dao/session/session.dao';
 
 const apiKey = process.env.OPENAI_API_KEY as string;
@@ -47,12 +46,8 @@ export class AIEmbeddingsService {
         return embedding;
       })
     );
-
-    const { finalPrice } = calculatePriceToken(textTokens, 0, model);
-
     await this._sessionDAO.update(session.sessionUuid, {
       totalEmbeddingTokens: data.session.totalEmbeddingTokens + tokens,
-      totalPrice: data.session?.totalPrice! + finalPrice,
     });
     const cosineSimilarities = categoryEmbeddings.map((categoryEmbedding) =>
       similarity(textEmbedding, categoryEmbedding)

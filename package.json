@@ -1,6 +1,6 @@
 {
   "name": "dupin-ai-delta",
-  "version": "0.5.0",
+  "version": "0.4.12",
   "description": "Dupin AI Reloaded",
   "main": "dist/server.js",
   "scripts": {
@@ -49,8 +49,8 @@
   },
   "dependencies": {
     "@dupin/dupin-auth-module": "^1.3.2",
-    "@dupin/dupin-knex": "^1.9.51",
-    "@dupin/mongoose": "^0.9.23",
+    "@dupin/dupin-knex": "^1.9.50",
+    "@dupin/mongoose": "^0.9.19",
     "@types/amqplib": "^0.10.1",
     "@types/backoff": "^2.5.3",
     "@types/cookie-parser": "^1.4.3",
