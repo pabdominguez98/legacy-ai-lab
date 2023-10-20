@@ -53,10 +53,6 @@ export class AIEmbeddingsService {
       similarity(textEmbedding, categoryEmbedding)
     );
     const maxSimilarity = Math.max(...(cosineSimilarities as number[]));
-    console.log({
-      maxSimilarity,
-      category: categories[cosineSimilarities.indexOf(maxSimilarity)],
-    });
     if (maxSimilarity < 0.8) return null;
     return categories[cosineSimilarities.indexOf(maxSimilarity)];
   };

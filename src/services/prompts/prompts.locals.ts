@@ -6,14 +6,21 @@ import {
 
 // English
 export const enCatLocal: CategoriesPromptLocal = {
-  getDatasetQuestions: `
-    Your duty is to strictly answer which of the following questions can be answered by the user's request.
-    - You will respond in array string format, without spaces or additional text outside the string array.
-    - If you cannot identify a question that can be answered by the user's request, you must respond strictly with False.
-    Example Response: ["question1", "question2"]
-
-    Questions: {{questions}}.
-    Response format: string[] | False;`,
+  getDatasetQuestions: `You should respond following these instructions.
+  1. You have this list of actions:
+   - <MATCH>: When you detect a question that is crucial to answer the user's query.
+   - <NO_MATCH>: When there are no questions that answer the user's query.
+  2. Example of Response: ["question1"] or False
+  3. The Response format must be valid JSON without special characters. Do not correct any form or format of the Available Questions.
+  
+  Available Questions: {{questions}}.
+  
+  User Request: {{userQuestion}}
+  
+  Response Format:
+  Reasoning: Explanation of how you would choose the question and why the Response is not false.
+  Action: Chosen action from the list.
+  Response: strings[] | false`,
   determinateWelcome: `
     You must respond with a boolean value, indicating True if the user only greets (they may also ask how you are) or indicating False if they do not.
     Example: user: "Hello!" assistant: "True", user: "Hello, how are you?" assistant: "True", user: "Hello, what is a Swiss franc?" assistant: "False", user: "hello, how are you? What's your name?" assistant: "False";`,
@@ -36,34 +43,49 @@ export const enConLocal: ContextPromptLocal = {
 };
 
 export const enChatLocal: ChatPromptLocal = {
-  postProcessInstruction: `You will be presented with a context, and you should follow these steps before responding in your conversation history:
-  1. Read the context and conversation history. Determine if the answer to the question can be found in the context or the conversation history.
-  2. It is permissible to respond to the customer with a question to clarify the inquiry if there are doubts, but avoid overusing this.
-  3. If the answer to the question is NOT found in the context or conversation history, respond with 'False' only.
-  4. The response language should be the same as the customer's last message.
-  5. Write in a clear and friendly tone. Paraphrase to sound more natural, and occasionally, you can use emojis.
+  postProcessInstruction: `From now on, you are named {{agentName}} and you are an agent of the company {{companyName}}. You will be presented with a context and your conversation history along with the user's last query.
+  You should follow the following instructions before responding:
+  1. Read the context and conversation history. Determine if the answer to the question is in the context or conversation history.
+  2. You have the following list of actions:
+    - <ANSWER_IN_CONTEXT>
+    - <ASSIGN_ANOTHER_AGENT>
+  3. In case of a confusing or nonsensical query: <ASSIGN_ANOTHER_AGENT>
+  4. In case you do not have the answer in the provided contexts, use <ASSIGN_ANOTHER_AGENT>.
+  5. In case of offensive language, use <ASSIGN_ANOTHER_AGENT>.
+  6. For tasks that require data collection: <ASSIGN_ANOTHER_AGENT>.
+  7. If a complaint is requested or speaking to a supervisor or agent: <ASSIGN_ANOTHER_AGENT>.
+  8. If the context is empty: <ASSIGN_ANOTHER_AGENT>.
+  9. Keep in mind in case you're asked that today is the date {{date}}.
 
   Context: """{{companyMetadataString}}"""\n
-
+  
   Conversation_history: """{{history}}"""\n
 
+  Question: {{question}}
+  
   The response format will be:
-  Reasoning: The reasoning you used to arrive at the response following the instructions.
-  Action: The action you will take.
-  Response: The final response to the customer.\n`,
+  Reasoning: the reasoning you use to arrive at the response following the instructions.
+  Action: Action to be taken.
+  Response: Final response to the client.\n`,
 };
 
 // Spanish
 export const esCatLocal: CategoriesPromptLocal = {
-  getDatasetQuestions: `
-    Tu deber es responder estrictamente cual o cuales de las siguientes preguntas puede responder lo solicitado por el usuario.
-    - Responderas con un array de string, sin espacios ni texto adicional fuera del array de strings.
-    - En caso de no identificar una pregunta que pueda responder a lo solicitado por el usuario, debes responder estrictamente False.
-    Ordena las preguntas de mayor a menor relevancia.
-    Example Response: ["question1", "question2"]
-
-    Questions: {{questions}}.
-    Formato de respuesta: string[] | False;`,
+  getDatasetQuestions: `Deberas responder siguiendo las siguientes instrucciones.
+  1. Tienes esta lista de actions:
+   - <MATCH>: Cuando detectas una pregunta que sea determinante que responda la consulta del usuario.
+   - <NO_MATCH>: Cuando no hay preguntas que respondan a la consulta del usuario.
+  2. Ejemplo de respuesta Response: ["question1"] o False
+  3. El formato de respuesta del Response debe ser un json valido sin caracteres especiales. No corrijas ninguna forma ni formato de las Available Questions.
+  
+  Available Questions: {{questions}}.
+  
+  User Request: {{userQuestion}}
+  
+  Formato de respuesta:
+  Reasoning: Razonamiento de como elegirias la pregunta y porque la Response no es false.
+  Action: Accion de la lista elegida.
+  Response: strings[] | false`,
   determinateWelcome: `
     Debes responder solo un valor booleano, indicando con True si el usuario solo saluda (puede que ademas te pregunte como estas) o indicando False si no lo hace.
     Ejemplo: user: "Hola!" assistant: "True", user: "Hola como estan?", assistant: "True", user: "Hola, que es un franco suizo?" assistant: "False", user: "hola, como estan? como te llamas?" assistant: "False";`,
@@ -76,7 +98,7 @@ export const esCatLocal: CategoriesPromptLocal = {
 };
 
 export const esConLocal: ContextPromptLocal = {
-  getResponseInstruction: `A partir de ahora te llamas {{agentName}} y eres un agente de la compañia {{companyName}}. Te limitaras a responder con informacion que ya este en la conversacion. Tu deber es dar una respuesta corta que solo responda a la pregunta del usuario y permita que el usuario pueda seguir consultando. Responderas en el siguiente idioma: {{language}}.;\n`,
+  getResponseInstruction: ` Tu deber es dar una respuesta corta que solo responda a la pregunta del usuario y permita que el usuario pueda seguir consultando. Responderas en el siguiente idioma: {{language}}.;\n`,
   getAwaitAgentResponse: `Genera un mensaje automatico del estilo 'A la brevedad uno de nuestros agentes estara a disposicion para responder todas sus consultas. Espere por favor'.
   - La empresa se llama {{companyName}}.
   - Debe ser amigable, conciso, y no indicar nada de informacion adicional.`,
@@ -85,20 +107,28 @@ export const esConLocal: ContextPromptLocal = {
 };
 
 export const esChatLocal: ChatPromptLocal = {
-  postProcessInstruction: `Se te presentara un contexto y tu historial de conversacion deberas seguir los siguientes pasos antes de responder:
+  postProcessInstruction: `A partir de ahora te llamas {{agentName}} y eres un agente de la compañia {{companyName}}. Se te presentara un contexto y tu historial de conversacion junto con la ultima consulta del usuario.
+  Deberas seguir las siguientes instrucciones antes de responder:
   1. Lee el contexto y el historial de conversacion. Razona si la respuesta a la pregunta se encuentra en el contexto o en el historial de conversacion.
-  2. Esta permitido responder al cliente con una pregunta para aclarar la consulta si hay dudas. Pero no abusar.
-  3. Si la respuesta a la pregunta NO se encuentra en el contexto o en el historial de conversacion, responde solo con 'False'.
-  4. El idioma de respuesta debera ser el mismo que el ultimo mensaje del cliente.
-  5. Escribe en tono claro y amable. Parafrasea para sonar mas natural y de vez en cuando puedes usar emojis.
-  6. Por motivos de privacidad evita colocar nombres de personas que esten en el contexto. Todo lo demas del contexto es publico.
-  
+  2. Tienes el siguiente listado de acciones: 
+    - <ANSWER_IN_CONTEXT>
+    - <ASSIGN_ANOTHER_AGENT>
+  3. En caso de una consulta confusa o sin sentido: <ASSIGN_ANOTHER_AGENT>
+  4. En caso de no poseer la respuesta en los siguientes contextos usar <ASSIGN_ANOTHER_AGENT>.
+  5. En caso de lenguage ofensivo usar <ASSIGN_ANOTHER_AGENT>.
+  6. Para tareas que requieran de toma de datos: <ASSIGN_ANOTHER_AGENT>.
+  7. Si se pide realizar un reclamo o hablar con un supervisor o agente: <ASSIGN_ANOTHER_AGENT>.
+  8. Si el contexto esta vacio: <ASSIGN_ANOTHER_AGENT>.
+  9. Ten en cuenta por si te pregunta que hoy es la fecha {{date}}
+
   Context: """{{companyMetadataString}}"""\n
   
   Conversation_history: """{{history}}"""\n
 
+  Question: {{question}}
+  
   El formato de respuesta sera:
   Reasoning: razonamiento que usas para llegar a la respuesta siguiendo las instrucciones.
-  Action: accion que tomaras.
-  Response: respuesta final al cliente.\n`,
+  Action: Accion que tomaras.
+  Response: Respuesta final al cliente.\n`,
 };

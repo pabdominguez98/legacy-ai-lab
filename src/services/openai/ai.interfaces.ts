@@ -3,7 +3,7 @@ import { type IAISession, type MessageTypes } from '@dupin/mongoose';
 import { type ChatCompletionMessage } from 'openai/resources/chat';
 
 export interface IAIFileContextProps {
-  hasFile: boolean | null;
+  isActionFile: boolean | null;
   fileUrl: string | null;
   fileName: string | null;
   mimeType: MessageTypes | null;

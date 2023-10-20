@@ -25,12 +25,13 @@ export class ContextDAO {
       },
       {
         _id: 0,
+        question: 1,
         answer: 1,
         contextUuid: 1,
-        hasFile: 1,
         filename: 1,
         fileUrl: 1,
         mimeType: 1,
+        contextAction: 1
       }
     ).lean();
   }

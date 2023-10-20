@@ -10,7 +10,7 @@ export class AiMarketplacetService {
     await _rabbitService.init();
     switch (payload.action?.channel) {
       case AI_MARKETPLACE_ENTRY.MERCADOLIBRE:
-        console.log(payload);
+        console.info(payload);
         Object.assign(payload, {
           responsePayload: 'Respuesta',
           action: {

@@ -17,14 +17,13 @@ export class AiChatCompletion extends AIConfigService {
     data: IInputCompletionService
   ): Promise<ChatCompletion> {
     console.info('----- Usando el modelo: ', data.model, ' -----');
-    console.log({ messagesToSend: data.messagesToSend });
+    const stopSequences = data.stopSequences ? data.stopSequences : [];
     const response: ChatCompletion = await this._openai.chat.completions.create(
       {
         model: data.model,
         messages: data.messagesToSend,
         temperature: 0,
-        frequency_penalty: 2,
-        stop: data.stopSequences ? data.stopSequences : [],
+        stop: [...stopSequences, '<ASSIGN_ANOTHER_AGENT>'],
       }
     );
 
@@ -37,7 +36,7 @@ export class AiChatCompletion extends AIConfigService {
         gpt3: data.session.gpt3 + (response?.usage?.total_tokens ?? 0),
       });
     }
-    console.log({ iaResponse: response.choices[0].message?.content });
+    console.info({ iaResponse: response.choices[0].message?.content });
     return response;
   }
 }

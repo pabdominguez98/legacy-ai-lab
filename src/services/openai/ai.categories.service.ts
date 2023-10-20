@@ -3,6 +3,7 @@ import {
   type ChatCompletion,
   type ChatCompletionMessage,
 } from 'openai/resources/chat';
+import { parseAIResponseQuestions } from '../prompts/parsers';
 import { PromptService } from '../prompts/prompts.services';
 import { AiChatCompletion } from './ai.chat.completion.service';
 import { AIConfigService } from './ai.config.service';
@@ -23,16 +24,15 @@ export class AICategoryService extends AIConfigService {
     const { availableQuestions, contextCuestion, session } = data;
     let questions: string = '';
     questions = JSON.stringify(availableQuestions);
-    const messagesToSend: ChatCompletionMessage[] = [
-      {
-        role: 'system',
-        content: this._langContent
-          .getCategoryPrompts(session.language)
-          .getDatasetQuestions.replace(/{{questions}}/g, questions),
-      },
+    const prompt = this._langContent
+    .getCategoryPrompts(session.language)
+    .getDatasetQuestions.replace(/{{questions}}/g, questions)
+    .replace(/{{userQuestion}}/g, contextCuestion.toString());
+    console.log({prompt})
+      const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
-        content: contextCuestion.toString(),
+        content: prompt,
       },
     ];
     if (session.sessionAiModel === undefined)
@@ -47,14 +47,16 @@ export class AICategoryService extends AIConfigService {
     const message: string | null = response.choices[0].message?.content;
     let responseProcessed: any;
     responseProcessed = message;
-
     try {
-      responseProcessed = JSON.parse(responseProcessed);
+      const {questions, reasoning} = parseAIResponseQuestions(responseProcessed)
+      console.log({questions, reasoning})
+      if(!questions) {
+        return false
+      }
+      return questions
     } catch (err) {
       return false;
     }
-
-    return this.analyzeResponse(responseProcessed) ? responseProcessed : false;
   }
 
   public async determinateWelcome(data: any): Promise<IContextResponses> {
@@ -116,7 +118,6 @@ export class AICategoryService extends AIConfigService {
         session,
       });
     const content: any = response.choices[0].message?.content;
-    console.log({ userLanguage: content });
     const isLanguage = this.analyzeResponse(content);
     if (!isLanguage) return false;
     return content;
@@ -144,7 +145,6 @@ export class AICategoryService extends AIConfigService {
         session,
       });
     const content: any = response.choices[0].message?.content;
-    console.log({ goodbyeResponse: content });
     const isGoodbye = this.analyzeResponse(content);
     if (!isGoodbye) return false;
     return content;

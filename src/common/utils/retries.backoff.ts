@@ -16,7 +16,7 @@ export const exectWithRetry = async <T>(
       initialDelay: config?.interval ?? 1000,
       maxDelay: config?.maxDelay ?? 30000,
     });
-    fibonacciBackoff.failAfter(config?.maxRetriesAttempts ?? 3);
+    fibonacciBackoff.failAfter(config?.maxRetriesAttempts ?? 5);
     fibonacciBackoff.on('ready', (_number: any, _delay: any) => {
       fn(data)
         .then((result) => {
@@ -28,12 +28,12 @@ export const exectWithRetry = async <T>(
         });
     });
     fibonacciBackoff.on('fail', (err) => {
-      console.log('Retry failed');
+      console.info('Retry failed');
       fibonacciBackoff.reset();
       reject(err);
     });
     fibonacciBackoff.on('backoff', (number, delay) => {
-      console.log(`Retrying ${number} after ${delay}ms delay`);
+      console.info(`Retrying ${number} after ${delay}ms delay`);
     });
     fibonacciBackoff.backoff();
   });

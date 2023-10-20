@@ -1,3 +1,5 @@
+import { ICompany } from '@dupin/dupin-knex';
+import { IAISession } from '@dupin/mongoose';
 import {
   type ChatCompletion,
   type ChatCompletionMessage,
@@ -39,46 +41,47 @@ export class AIContextService extends AIConfigService {
     };
   }
 
-  public async getResponseWoCat(data: any): Promise<IContextResponses> {
-    const {
-      instruction,
-      session,
-      conversationDataSet,
-      userLanguage,
-      companyMetadataString,
-    } = data;
+  public async getResponseWoCat(data: {
+    session: IAISession;
+    conversationDataSet: ChatCompletionMessage[];
+    companyMetadataString: string;
+    company: ICompany;
+    lastMessage: string;
+  }): Promise<IContextResponses> {
+    const { session, conversationDataSet, companyMetadataString, company, lastMessage } =
+      data;
     const condition: string = this._langContent.getChatPrompts(
       session.language
     ).postProcessInstruction;
+    const formattedDate = new Date().toLocaleDateString('en-US');
+    console.info('InputMessage: ' + lastMessage)
     const messagesToSend: ChatCompletionMessage[] = [
-      {
-        role: 'system',
-        content: instruction,
-      },
       {
         role: 'user',
         content: condition
-          .replace(/{{language}}/g, userLanguage)
           .replace(/{{companyMetadataString}}/g, companyMetadataString)
           .replace(
-            /{{message}}/g,
-            conversationDataSet[conversationDataSet.length - 1].content
+            /{{question}}/g,
+            lastMessage
           )
+          .replace(/{{date}}/g, formattedDate)
           .replace(
             /{{history}}/g,
             conversationDataSet
-              .map((item: ChatCompletionMessage) => {
+              .map((item: any) => {
                 const content = item.content as string;
                 return `${item.role}: ${content}`;
               })
               .join('\n')
-          ),
+          )
+          .replace(/{{agentName}}/g, company.aiAgentName!)
+          .replace(/{{companyName}}/g, company.name!),
       },
     ];
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel!,
         session,
       }
     );

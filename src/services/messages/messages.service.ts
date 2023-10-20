@@ -5,10 +5,10 @@ import {
   MessageTypes,
   type IMessage,
 } from '@dupin/mongoose';
+import { v4 as uuidv4 } from 'uuid';
 import { AIChatService } from '../openai/ai.chat.service';
 import { type IGeneratedResponse } from '../openai/ai.interfaces';
 import { type IConversationExtended } from './messages.interfaces';
-import { v4 as uuidv4 } from 'uuid';
 
 export class MessagesService {
   private readonly _aiChatService: AIChatService = new AIChatService();
@@ -44,7 +44,6 @@ export class MessagesService {
         conversation.conversationUuid,
         response
       );
-      console.log({ messageToSend });
       fncallb(messageToSend, response.type);
     } catch (err: any) {
       fncallb(

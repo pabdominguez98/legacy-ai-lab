@@ -1,7 +1,7 @@
 import {
   AISessionModel,
-  type IAISession,
   AISessionStatus,
+  type IAISession,
 } from '@dupin/mongoose';
 import { type Document } from 'mongoose';
 
@@ -25,10 +25,12 @@ export class SessionDAO {
     const metaInformation: string[] = getDataUuid.metaInformation;
     const mixMetaData: string[] = [...contextUuids, ...metaInformation];
     const uniqueArray: string[] = [...new Set(mixMetaData)];
-    return await AISessionModel.findOneAndUpdate(
+    const newSession: any = await AISessionModel.findOneAndUpdate(
       { sessionUuid },
-      { $set: { metaInformation: uniqueArray } }
+      { $set: { metaInformation: uniqueArray } },
+      { new: true }
     ).lean();
+    return newSession;
   }
 
   public async getAndUpdateSession(
