@@ -48,22 +48,24 @@ export class AIContextService extends AIConfigService {
     company: ICompany;
     lastMessage: string;
   }): Promise<IContextResponses> {
-    const { session, conversationDataSet, companyMetadataString, company, lastMessage } =
-      data;
+    const {
+      session,
+      conversationDataSet,
+      companyMetadataString,
+      company,
+      lastMessage,
+    } = data;
     const condition: string = this._langContent.getChatPrompts(
       session.language
     ).postProcessInstruction;
     const formattedDate = new Date().toLocaleDateString('en-US');
-    console.info('InputMessage: ' + lastMessage)
+    console.info('InputMessage: ' + lastMessage);
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
         content: condition
           .replace(/{{companyMetadataString}}/g, companyMetadataString)
-          .replace(
-            /{{question}}/g,
-            lastMessage
-          )
+          .replace(/{{question}}/g, lastMessage)
           .replace(/{{date}}/g, formattedDate)
           .replace(
             /{{history}}/g,

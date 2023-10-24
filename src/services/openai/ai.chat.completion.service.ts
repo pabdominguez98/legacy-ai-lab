@@ -1,4 +1,5 @@
 import { type ChatCompletion } from 'openai/resources/chat';
+import { calculatePriceToken } from '../../common/utils/ai.utils';
 import { SessionDAO } from '../dao/session/session.dao';
 import { AIConfigService } from './ai.config.service';
 import { type IInputCompletionService } from './ai.interfaces';
@@ -27,13 +28,23 @@ export class AiChatCompletion extends AIConfigService {
       }
     );
 
+    const completionTokens = response.usage?.completion_tokens;
+    const promptTokens = response.usage?.prompt_tokens;
+
+    const { finalPrice } = calculatePriceToken(
+      promptTokens ?? 0,
+      completionTokens ?? 0,
+      data.model
+    );
     if (response.model.toLowerCase().includes('gpt-4')) {
       await this._sessionDAO.update(data.session.sessionUuid, {
         gpt4: data.session.gpt4 + (response?.usage?.total_tokens ?? 0),
+        totalPrice: data.session?.totalPrice! + finalPrice,
       });
     } else {
       await this._sessionDAO.update(data.session.sessionUuid, {
         gpt3: data.session.gpt3 + (response?.usage?.total_tokens ?? 0),
+        totalPrice: data.session?.totalPrice! + finalPrice,
       });
     }
     console.info({ iaResponse: response.choices[0].message?.content });

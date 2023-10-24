@@ -108,7 +108,6 @@ export class AIChatService {
         type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
       };
     }
-
     if (
       !actualSession.categoryUuid ||
       (!actualSession.isWelcomed &&
@@ -216,8 +215,7 @@ export class AIChatService {
         const iaWelcomeResponse = await exectWithRetry<IContextResponses>(
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
           {
-            agentName: conversation.company?.aiAgentName,
-            companyName: conversation.company?.name,
+            company: conversation.company,
             message: messagesOrdered,
             session,
           }
@@ -247,8 +245,7 @@ export class AIChatService {
           this._aiContextService
         ),
         {
-          agentName: conversation.company?.aiAgentName,
-          companyName: conversation.company?.name,
+          company: conversation.company,
           language: userQuestionLanguage || session.language,
           session,
         }
@@ -294,8 +291,7 @@ export class AIChatService {
         const iaWelcomeResponse = await exectWithRetry<IContextResponses>(
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
           {
-            agentName: conversation.company?.aiAgentName,
-            companyName: conversation.company?.name,
+            company: conversation.company,
             message: messagesOrdered,
             session,
           }
@@ -325,8 +321,7 @@ export class AIChatService {
           this._aiContextService
         ),
         {
-          agentName: conversation.company?.aiAgentName,
-          companyName: conversation.company?.name,
+          company: conversation.company,
           language: userQuestionLanguage || session.language,
           session,
         }
@@ -402,9 +397,10 @@ export class AIChatService {
         type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
       };
     }
-    const lastMessage: IMessage = await this._messageOutService.getLastCustomerMessage(
-      conversation.conversationUuid
-    );
+    const lastMessage: IMessage =
+      await this._messageOutService.getLastCustomerMessage(
+        conversation.conversationUuid
+      );
     const userQuestionLanguage: any = await exectWithRetry<string | boolean>(
       this._aiCategoryService.determineLanguage.bind(this._aiCategoryService),
       {
@@ -566,7 +562,7 @@ export class AIChatService {
         companyMetadataString: metadata,
         conversationDataSet: history,
         session,
-        lastMessage: lastMessage.content
+        lastMessage: lastMessage.content,
       }
     );
     const responseAnalysis: boolean = this._aiCategoryService.analyzeResponse(

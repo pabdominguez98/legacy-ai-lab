@@ -1,12 +1,7 @@
-import { type NextFunction, type Response, type Request } from 'express';
+import { type NextFunction, type Request, type Response } from 'express';
 
 export interface IAIChatController {
   generateChatResponse: (
-    req: Request | any,
-    res: Response,
-    next: NextFunction
-  ) => Promise<void>;
-  generateReplyResponse: (
     req: Request | any,
     res: Response,
     next: NextFunction

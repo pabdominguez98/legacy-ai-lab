@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.5.0] - 2023-10-23
+
+### Added
+
+- Mercadolibre integration and prompts.
+  - Meli AI response parser
+  - Meli service
+- Pricing per K token calculation into embeddings calculation, meli integration and chat service complations.
+- Embeddings storage for marketplace contexts
+
 ## [0.4.16] - 2023-10-12
 
 ### Added

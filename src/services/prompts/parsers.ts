@@ -27,21 +27,20 @@ export function parseAIResponseThinking(response: string): {
   }
 }
 
-
 export function parseAIResponseQuestions(response: string) {
   try {
     const reasoningMatch = response.match(/Reasoning:(.*?)Questions array:/s);
     let questionsMatch = response.match(/Response:(.*)/s);
     const reasoning = reasoningMatch ? reasoningMatch[1].trim() : '';
     let questions = questionsMatch ? JSON.parse(questionsMatch[1]) : [];
-    
+
     if (reasoning === '' && questions.length === 0) {
       return { reasoning: null, questions: false };
     }
 
     return { reasoning, questions };
   } catch (error) {
-    console.log(error)
+    console.log(error);
     return { reasoning: null, questions: false };
   }
 }

@@ -31,7 +31,7 @@ export class ContextDAO {
         filename: 1,
         fileUrl: 1,
         mimeType: 1,
-        contextAction: 1
+        contextAction: 1,
       }
     ).lean();
   }

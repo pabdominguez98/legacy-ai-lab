@@ -1,4 +1,4 @@
-import { type ClientOptions, OpenAI } from 'openai';
+import { OpenAI, type ClientOptions } from 'openai';
 
 export class AIConfigService {
   protected OPENAI_API_KEY: string | undefined;

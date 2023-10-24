@@ -1,24 +1,20 @@
-import { type ChatCompletionMessage } from 'openai/resources/chat';
-import { AIConfigService } from './ai.config.service';
-import { AiChatCompletion } from './ai.chat.completion.service';
 import { type IAISession } from '@dupin/mongoose';
+import { type ChatCompletionMessage } from 'openai/resources/chat';
+import { AiChatCompletion } from './ai.chat.completion.service';
+import { AIConfigService } from './ai.config.service';
 
+// TODO: This service should use moderation service from openai
 export class AIQualityService extends AIConfigService {
   private readonly _openAiChatCompletion: AiChatCompletion =
     new AiChatCompletion();
 
-  public async responseQualityTest(data: any): Promise<boolean> {
-    const {
-      condition,
-      userQuestion,
-      assistantResponse,
-      session,
-    }: {
-      condition: string;
-      userQuestion: string;
-      assistantResponse: string;
-      session: IAISession;
-    } = data;
+  public async responseQualityTest(data: {
+    condition: string;
+    userQuestion: string;
+    assistantResponse: string;
+    session: IAISession;
+  }): Promise<boolean> {
+    const { condition, userQuestion, assistantResponse, session } = data;
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'assistant',
@@ -47,18 +43,13 @@ export class AIQualityService extends AIConfigService {
     return this.analyzeResponse(responseProcessed);
   }
 
-  public async welcomeQualityTest(data: any): Promise<boolean> {
-    const {
-      condition,
-      userQuestion,
-      assistantResponse,
-      session,
-    }: {
-      condition: string;
-      userQuestion: string;
-      assistantResponse: string;
-      session: IAISession;
-    } = data;
+  public async welcomeQualityTest(data: {
+    condition: string;
+    userQuestion: string;
+    assistantResponse: string;
+    session: IAISession;
+  }): Promise<boolean> {
+    const { condition, userQuestion, assistantResponse, session } = data;
 
     const messagesToSend: ChatCompletionMessage[] = [
       {
@@ -89,7 +80,11 @@ export class AIQualityService extends AIConfigService {
     return this.analyzeResponse(responseProcessed);
   }
 
-  public async qualityTest(data: any): Promise<boolean> {
+  public async qualityTest(data: {
+    condition: string;
+    assistantResponse: string;
+    session: IAISession;
+  }): Promise<boolean> {
     const { condition, assistantResponse, session } = data;
 
     const messagesToSend: ChatCompletionMessage[] = [
@@ -109,7 +104,7 @@ export class AIQualityService extends AIConfigService {
     const response: any = await this._openAiChatCompletion.openAiChatCompletion(
       {
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel as string,
         session,
       }
     );
