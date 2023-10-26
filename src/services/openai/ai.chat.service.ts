@@ -27,10 +27,11 @@ import {
   SelectedQuestions,
   type IAIFileContextProps,
   type IContextResponses,
-  type IDetermineCategoryResponse,
   type IGeneratedResponse,
 } from './ai.interfaces';
 import { HistoryRetriever } from './usecases/historyRetirever.usecase';
+import _ from 'lodash';
+import { calculatePriceToken } from '../../common/utils/ai.utils';
 
 export class AIChatService {
   // private readonly _langContent: PromptService = new PromptService();
@@ -122,60 +123,6 @@ export class AIChatService {
     return await this.processResponseWithSession(actualSession);
   }
 
-  private async calculateCategory(
-    conversationUuid: string,
-    companyUuid: string,
-    actualSession: IAISession
-  ): Promise<IDetermineCategoryResponse> {
-    const messagesOrdered =
-      await this.getLastCustomerOrderedMessages(conversationUuid);
-    const listCategories =
-      await this._categoryDAO.getCompanyCategories(companyUuid);
-    const categoryKeywords = await this.getCategoryKeywords(
-      listCategories.data
-    );
-    const category: IDetermineCategoryResponse = await this.determineCategory(
-      actualSession,
-      categoryKeywords,
-      messagesOrdered
-    );
-    await this.updateSessionCategory(
-      actualSession,
-      listCategories,
-      category.category
-    );
-    console.info({ category });
-    return category;
-  }
-
-  private async reselectAndChangeCategory(
-    companyUuid: string,
-    actualSession: IAISession
-  ): Promise<IDetermineCategoryResponse> {
-    const lastCategory = actualSession.categoryUuid;
-    const messagesOrdered = await this.getLastCustomerOrderedMessages(
-      actualSession.conversationUuid
-    );
-    const listCategories =
-      await this._categoryDAO.getCompanyCategories(companyUuid);
-    const filteredCategories = listCategories.data.filter(
-      (i: any) => i.categoryUuid !== lastCategory
-    );
-    const categoryKeywords = await this.getCategoryKeywords(filteredCategories);
-    const category: IDetermineCategoryResponse = await this.determineCategory(
-      actualSession,
-      categoryKeywords,
-      messagesOrdered
-    );
-    await this.updateSessionCategory(
-      actualSession,
-      listCategories,
-      category.category
-    );
-    console.info({ secondCategorySelection: category });
-    return category;
-  }
-
   /**
    * It takes care of getting a welcome message for the user in case the conversation
    * has not started and determines a category for the conversation.
@@ -189,18 +136,20 @@ export class AIChatService {
     companyUuid: string,
     session: IAISession
   ): Promise<IGeneratedResponse> {
+    const messagesOrdered = await this.getLastCustomerOrderedMessages(
+      conversation.conversationUuid
+    );
     if (!session.isWelcomed && conversation.closedType === ClosedType.SYSTEM) {
       // Conversacion revivida
-      const categoryResponse = await this.calculateCategory(
-        conversation.conversationUuid,
-        companyUuid,
-        session
-      );
+      
       await this._sessionDAO.update(session.sessionUuid, { isWelcomed: true });
-      const messagesOrdered = await this.getLastCustomerOrderedMessages(
-        conversation.conversationUuid
+      
+      session = await this.updateSessionCategory(
+        companyUuid,
+        session,
+        messagesOrdered
       );
-      if (!categoryResponse.success) {
+      if (!session.categoryUuid) {
         const isWelcomeMessage = await this.determinateWelcome(
           session,
           messagesOrdered
@@ -266,14 +215,14 @@ export class AIChatService {
       );
     }
     if (!session.isWelcomed && conversation.closedType !== ClosedType.SYSTEM) {
-      await this.calculateCategory(
-        conversation.conversationUuid,
-        companyUuid,
-        session
-      );
       await this._sessionDAO.update(session.sessionUuid, { isWelcomed: true });
       const messagesOrdered = await this.getLastCustomerOrderedMessages(
         conversation.conversationUuid
+      );
+      session = await this.updateSessionCategory(
+        companyUuid,
+        session,
+        messagesOrdered
       );
       if (!session.categoryUuid) {
         const isWelcomeMessage = await this.determinateWelcome(
@@ -341,10 +290,10 @@ export class AIChatService {
       );
     }
     if (!session.categoryUuid) {
-      await this.calculateCategory(
-        conversation.conversationUuid,
+      session = await this.updateSessionCategory(
         companyUuid,
-        session
+        session,
+        messagesOrdered
       );
     }
     if (!session.categoryUuid) {
@@ -427,10 +376,10 @@ export class AIChatService {
     let selectedQuestions: SelectedQuestions | any;
 
     if (!session.categoryUuid) {
-      await this.calculateCategory(
-        conversation?.conversationUuid!,
+      session = await this.updateSessionCategory(
         company?.companyUuid!,
-        session
+        session,
+        lastMessage.content as string
       );
     }
 
@@ -467,11 +416,13 @@ export class AIChatService {
       !selectedQuestions ||
       (Array.isArray(selectedQuestions) && selectedQuestions.length === 0)
     ) {
-      const { success } = await this.reselectAndChangeCategory(
+      session = await this.updateSessionCategory(
         company?.companyUuid!,
-        session
+        session,
+        lastMessage.content as string,
+        [session.categoryUuid]
       );
-      if (!success) {
+      if (!session.categoryUuid) {
         if (session.metaInformation.length === 0) {
           return {
             success: false,
@@ -709,56 +660,78 @@ export class AIChatService {
 
     return highestPriorityContext.contextAction;
   }
-
-  private async getCategoryKeywords(
-    listCategories: Array<Document<IAICategory>>
-  ): Promise<string[]> {
-    const categoryKeywords: string[] = listCategories.map(
-      (i: any) => i.keyword
-    );
-    return categoryKeywords;
-  }
-
-  private async determineCategory(
-    session: IAISession,
-    categoryKeywords: string[],
-    message: string
-  ): Promise<IDetermineCategoryResponse> {
-    const category = await exectWithRetry(
-      this._embeddingsService.selectCategory.bind(this._embeddingsService),
-      {
-        categories: categoryKeywords,
-        message,
-        session,
-      }
-    );
-    if (!category) {
-      return {
-        success: false,
-        category: null,
-      };
-    }
-    return {
-      success: true,
-      category,
-    };
-  }
-
+  
   private async updateSessionCategory(
+    companyUuid: string,
     session: IAISession,
-    listCategories: IDataPaginator<Document<IAICategory>>,
-    category: string | null
-  ): Promise<void> {
-    const findCategory: any = listCategories.data.find(
-      (i: any) => i.keyword === category
-    );
-    if (findCategory) {
-      await this._sessionDAO.update(session.sessionUuid, {
-        categoryUuid: findCategory.categoryUuid || null,
-      });
-      Object.assign(session, {
-        categoryUuid: findCategory.categoryUuid || null,
-      });
+    message: string,
+    categoriesToAvoidUuid?: string[]
+  ): Promise<IAISession> {
+    // paginate through categories
+    let currentRequest: IDataPaginator<IAICategory>;
+    let page: number = 0;
+    let categoriesSelected: IAICategory[] = [];
+    let tokens = 0;
+    try {
+      do {
+        currentRequest = await this._categoryDAO.getCompanyCategories({
+          companyUuid,
+          limit: Number(process.env.CONVERSATION_CATEGORIES_PAGE_LIMIT) ?? 10,
+          page,
+          categoriesToAvoidUuid
+        });
+        const {category: selectedCategory, tokens: usageTokens} =
+          await this._embeddingsService.selectCategory(currentRequest.data, message);
+        tokens += usageTokens
+        if(selectedCategory) {
+          categoriesSelected.push(selectedCategory);
+        }
+        page += 1;
+      } while (page < currentRequest.totalPages);
+    } catch (e) {
+      console.error(
+        `Error retrieving pages from categories. Total categories retrieved: ${categoriesSelected.length}`
+      );
     }
+    let newSession: IAISession | null = session;
+    // If for some reason categoriesSelected is more than 1 i need to select just one for business purposes
+    if(categoriesSelected.length > 1) {
+      const {
+        category: lastCategoryVerification, 
+        tokens: t
+      } = await this._embeddingsService.selectCategory(categoriesSelected, message)
+      tokens += t;
+      // i need to update the token usage and session pricing
+      const { finalPrice } = calculatePriceToken(
+        tokens, 
+        0, 
+        process.env.OPENAI_EMBEDDINGS_MODEL ?? "text-embedding-ada-002"
+      )
+      newSession = await this._sessionDAO.update(session.sessionUuid, {
+        totalEmbeddingTokens: session.totalEmbeddingTokens + tokens,
+        totalPrice: (session.totalPrice ?? 0) + finalPrice,
+        categoryUuid: lastCategoryVerification?.categoryUuid
+      })
+      return newSession ?? session
+    }
+    const { finalPrice } = calculatePriceToken(
+      tokens, 
+      0, 
+      process.env.OPENAI_EMBEDDINGS_MODEL ?? "text-embedding-ada-002"
+    )
+    const toUpdate = {
+      totalEmbeddingTokens: session.totalEmbeddingTokens + tokens,
+      totalPrice: (session.totalPrice?? 0) + finalPrice,
+    }
+    // From the other side... if categoriesSelected is empty the selection was unsuccessful
+    if(_.isEmpty(categoriesSelected)) {
+      newSession = await this._sessionDAO.update(session.sessionUuid, toUpdate)
+      return newSession ?? session
+    }
+    Object.assign(toUpdate, {
+      categoryUuid: categoriesSelected[0].categoryUuid
+    })
+    newSession = await this._sessionDAO.update(session.sessionUuid, toUpdate)
+    return newSession ?? session
   }
 }

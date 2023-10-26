@@ -46,7 +46,7 @@ export class SessionDAO {
   public async update(
     sessionUuid: string,
     dataToUpdate: Partial<IAISession>
-  ): Promise<Document<IAISession> | null> {
+  ): Promise<IAISession | null> {
     const update: any = await AISessionModel.updateOne(
       { sessionUuid },
       { $set: dataToUpdate }

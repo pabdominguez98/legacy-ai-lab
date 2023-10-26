@@ -1,23 +1,26 @@
-import { type Document } from 'mongoose';
+import { AICategoryModel, type IAICategory } from '@dupin/mongoose';
 import { type IDataPaginator } from '../../../common/types';
-import { type IAICategory, AICategoryModel } from '@dupin/mongoose';
 
 export class CategoryDAO {
-  public async getCompanyCategories(
+  public async getCompanyCategories( props: {
     companyUuid: string,
-    page: number = 0,
-    limit: number = 20
-  ): Promise<IDataPaginator<Document<IAICategory>>> {
-    const offset: number = page * limit;
-    const data: Array<Document<IAICategory>> = await AICategoryModel.find({
+    page: number,
+    limit: number,
+    categoriesToAvoidUuid?: string[]
+  }): Promise<IDataPaginator<IAICategory>> {
+    const { companyUuid, limit = 20, page = 0, categoriesToAvoidUuid } = props
+    const query = {
       companyUuid,
-    })
+      categoryUuid: {
+        $nin: categoriesToAvoidUuid ?? [],
+      }
+    }
+    const offset: number = page * limit;
+    const data: Array<IAICategory> = await AICategoryModel.find(query)
       .skip(offset)
       .limit(limit)
       .lean();
-    const totalCount: number = await AICategoryModel.countDocuments({
-      companyUuid,
-    });
+    const totalCount: number = await AICategoryModel.countDocuments(query);
     const totalPages: number = Math.floor(totalCount / limit);
     return {
       success: true,
@@ -28,5 +31,13 @@ export class CategoryDAO {
       totalCount,
       totalPages,
     };
+  }
+  public async updateCategoryByUuid(categoryUuid: string, data: Partial<IAICategory>) {
+    const category = await AICategoryModel.findOneAndUpdate(
+      { categoryUuid },
+      data,
+      { new: true }
+    );
+    return category;
   }
 }

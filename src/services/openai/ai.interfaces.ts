@@ -27,11 +27,6 @@ export interface IContextResponses {
   response: string | boolean;
 }
 
-export interface IDetermineCategoryResponse {
-  success: boolean;
-  category: string | null;
-}
-
 export interface IInputCompletionService {
   messagesToSend: ChatCompletionMessage[];
   model: string;

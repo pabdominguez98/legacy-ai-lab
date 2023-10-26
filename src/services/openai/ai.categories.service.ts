@@ -1,4 +1,4 @@
-import { type IAISession } from '@dupin/mongoose';
+import { IAICategory, type IAISession } from '@dupin/mongoose';
 import {
   type ChatCompletion,
   type ChatCompletionMessage,
@@ -162,10 +162,19 @@ export class AICategoryService extends AIConfigService {
    * If it does not match, false is returned.
    * @param content Ai content response
    * @param categories list of categories available
-   * @returns IDetermineCategoryResponse
+   * @returns IAICategory | null
    */
 
   public analyzeResponse(content: string): boolean {
     return !/false|falso/i.test(content);
+  }
+
+  public async getCategoryKeywords(
+    listCategories: IAICategory[]
+  ): Promise<string[]> {
+    const categoryKeywords: string[] = listCategories.map(
+      (i: any) => i.keyword
+    );
+    return categoryKeywords;
   }
 }

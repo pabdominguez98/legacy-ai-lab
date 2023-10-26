@@ -1,17 +1,21 @@
-import { IAISession, IMarketplaceContext } from '@dupin/mongoose';
+import { IAICategory, IMarketplaceContext } from '@dupin/mongoose';
 import similarity from 'compute-cosine-similarity';
 import { OpenAI, type ClientOptions } from 'openai';
-import { calculatePriceToken } from '../../common/utils/ai.utils';
+import { CategoryDAO } from '../dao/category/category.dao';
 import { MarketplaceContextDAO } from '../dao/marketplaceContext/marketplaceContext.dao';
-import { SessionDAO } from '../dao/session/session.dao';
+import _ from 'lodash';
 
 const apiKey = process.env.OPENAI_API_KEY as string;
 const model = process.env.OPENAI_EMBEDDINGS_MODEL ?? 'text-embedding-ada-002';
 
+type SimilarityData<T> = T & {
+  similarity: number;
+};
+
 export class AIEmbeddingsService {
   private readonly openai: OpenAI;
   private readonly configuration: ClientOptions;
-  private readonly _sessionDAO: SessionDAO;
+  private readonly _categoryDao: CategoryDAO;
   private readonly _marketplaceContextDAO: MarketplaceContextDAO;
 
   constructor() {
@@ -19,7 +23,7 @@ export class AIEmbeddingsService {
       apiKey,
     };
     this.openai = new OpenAI(this.configuration);
-    this._sessionDAO = new SessionDAO();
+    this._categoryDao = new CategoryDAO();
     this._marketplaceContextDAO = new MarketplaceContextDAO();
   }
 
@@ -34,39 +38,97 @@ export class AIEmbeddingsService {
     return [response.data[0].embedding, promptTokens];
   };
 
-  public selectCategory = async (data: {
-    categories: string[];
-    message: string;
-    session: IAISession;
-  }): Promise<string | null> => {
-    const { categories, message: text, session } = data;
+  public selectBestSimilarity<T>(props: {
+    data: SimilarityData<T>[],
+    minSimilarity?: number,
+    n: 1
+  }): T | null;
+  public selectBestSimilarity<T>(props: {
+    data: SimilarityData<T>[],
+    minSimilarity?: number,
+    n?: number
+  }): T[];
+  public selectBestSimilarity<T>(props: {
+    data: SimilarityData<T>[], 
+    minSimilarity?: number,
+    n?: number,
+  }): T | T[] | null {
+    const {data, minSimilarity, n = 1} = props
+    const similarities = data.map(item => item.similarity);
+    const maxSimilarity = Math.max(...(similarities as number[]));
+    // Check if minSimilarity is setted and return null if the requirement is not success
+    if (!_.isNil(minSimilarity) && maxSimilarity < minSimilarity) return null
+
+    // If we want to choose more than one item, we sort data and retrive only the best n items or null in case of fail.
+    if(n > 1) {
+      data.sort((a, b) => b.similarity - a.similarity); 
+      return data
+        .slice(0, n)
+        .map(item => { 
+          const { similarity, ...rest } = item; 
+          return rest as T; 
+        });
+    }
+    // If n is not more than one, then just return 1 item without the similarity value appended
+    const index = similarities?.indexOf(maxSimilarity) ?? -1;
+    if(index !== -1) {
+      const {similarity, ...propsData} = data[index];
+      if(!_.isEmpty(propsData) && !_.isNil(propsData)) {
+        return propsData as T
+      }
+    }
+    return null
+  }
+
+  public selectCategory = async (categories: IAICategory[], text: string): Promise<{
+    category: IAICategory | null;
+    tokens: number
+  }> => {
     let tokens = 0;
+    // validate if categories have embeddings stored in db
     const [textEmbedding, textTokens] = await this.generateEmbedding(text);
     tokens += textTokens;
     const categoryEmbeddings = await Promise.all(
       categories.map(async (category) => {
-        const [embedding, t] = await this.generateEmbedding(category);
+        if(
+          category.embeddingUpdatedAt &&
+          category.updatedAt &&
+          category.embedding &&
+          category.updatedAt <= category.embeddingUpdatedAt
+        ) {
+            return category.embedding
+        }
+        const [embedding, t] = await this.generateEmbedding(category.keyword!);
+        const updatedAt = Math.floor(Date.now() / 1000);
+        const categoryUpdated = await this._categoryDao.updateCategoryByUuid(category.categoryUuid!, {
+          embedding,
+          embeddingUpdatedAt: updatedAt,
+          updatedAt,
+        })
         tokens += t;
-        return embedding;
+        return categoryUpdated?.embedding;
       })
     );
 
-    const { finalPrice } = calculatePriceToken(textTokens, 0, model);
-
-    await this._sessionDAO.update(session.sessionUuid, {
-      totalEmbeddingTokens: data.session.totalEmbeddingTokens + tokens,
-      totalPrice: data.session?.totalPrice! + finalPrice,
-    });
     const cosineSimilarities = categoryEmbeddings.map((categoryEmbedding) =>
-      similarity(textEmbedding, categoryEmbedding)
+      similarity(textEmbedding, categoryEmbedding!)
     );
-    const maxSimilarity = Math.max(...(cosineSimilarities as number[]));
-    console.log({
-      maxSimilarity,
-      category: categories[cosineSimilarities.indexOf(maxSimilarity)],
-    });
-    if (maxSimilarity < 0.8) return null;
-    return categories[cosineSimilarities.indexOf(maxSimilarity)];
+
+    const categoriesPlusSimilarity = [] 
+    for(let i = 0; i < categories.length; i++) {
+      categoriesPlusSimilarity.push({...categories[i], similarity: cosineSimilarities[i] ?? 0})
+    }
+  
+    const categorySelected = this.selectBestSimilarity<IAICategory>({
+      data: categoriesPlusSimilarity,
+      n: 1,
+      minSimilarity: 0.8
+    })
+    console.info({ categorySelected: categorySelected?.keyword })
+    return {
+      category: categorySelected,
+      tokens
+    };
   };
 
   public selectBestContexts = async (data: {
@@ -115,12 +177,10 @@ export class AIEmbeddingsService {
     for(let i = 0; i < contexts.length; i++) {
       contextsPlusSimilarity.push({...contexts[i], similarity: cosineSimilarities[i] ?? 0})
     }
-    contextsPlusSimilarity.sort((a, b) => b.similarity - a.similarity);
 
-    const bestN = contextsPlusSimilarity.splice(0, best)
-    const selectedContexts = bestN.map(contextsPlusSimilarity => {
-      const {similarity, ...data} = contextsPlusSimilarity;
-      return data as IMarketplaceContext
+    const selectedContexts = this.selectBestSimilarity<IMarketplaceContext>({
+      data: contextsPlusSimilarity,
+      n: best
     })
     return [selectedContexts, tokens];
   };
