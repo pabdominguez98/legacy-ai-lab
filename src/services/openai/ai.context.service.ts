@@ -125,9 +125,13 @@ export class AIContextService extends AIConfigService {
     };
   }
 
-  public async getWelcomeMessageWithCat(data: any): Promise<IContextResponses> {
-    const { agentName, companyName, session, language } = data;
-
+  public async getWelcomeMessageWithCat(data: {
+    company: ICompany,
+    session: IAISession,
+    language: string
+  }): Promise<IContextResponses> {
+    const { company, session, language } = data;
+    const { name: companyName, aiAgentName: agentName } = company
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
@@ -135,16 +139,16 @@ export class AIContextService extends AIConfigService {
           .getConPrompts(session.language)
           .getWelcomeMessageWithCategory.replace(
             /{{companyName}}/g,
-            companyName
+            companyName!
           )
-          .replace(/{{agentName}}/g, agentName)
+          .replace(/{{agentName}}/g, agentName!)
           .replace(/{{language}}/g, language),
       },
     ];
     const response: ChatCompletion =
       await this._openAiChatCompletion.openAiChatCompletion({
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel!,
         session,
         stopSequences: ['.', '¿'],
       });
