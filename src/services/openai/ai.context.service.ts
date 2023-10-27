@@ -96,23 +96,27 @@ export class AIContextService extends AIConfigService {
     };
   }
 
-  public async getWelcomeMessage(data: any): Promise<IContextResponses> {
-    const { agentName, companyName, message, session } = data;
-
+  public async getWelcomeMessage(data: {
+    company: ICompany,
+    message: string,
+    session: IAISession
+  }): Promise<IContextResponses> {
+    const { company, message, session } = data;
+    const { aiAgentName, name } = company;
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
         content: this._langContent
           .getConPrompts(session.language)
-          .getWelcomeMessage_system.replace(/{{companyName}}/g, companyName)
-          .replace(/{{agentName}}/g, agentName)
+          .getWelcomeMessage_system.replace(/{{companyName}}/g, name!)
+          .replace(/{{agentName}}/g, aiAgentName!)
           .replace(/{{message}}/g, message),
       },
     ];
     const response: ChatCompletion =
       await this._openAiChatCompletion.openAiChatCompletion({
         messagesToSend,
-        model: session.sessionAiModel,
+        model: session.sessionAiModel!,
         session,
       });
     const completion = response.choices[0].message?.content;
