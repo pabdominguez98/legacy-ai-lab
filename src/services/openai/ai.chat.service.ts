@@ -32,6 +32,7 @@ import {
 import { HistoryRetriever } from './usecases/historyRetirever.usecase';
 import _ from 'lodash';
 import { calculatePriceToken } from '../../common/utils/ai.utils';
+import { AIModerationService } from './ai.moderation.service';
 
 export class AIChatService {
   // private readonly _langContent: PromptService = new PromptService();
@@ -53,6 +54,8 @@ export class AIChatService {
 
   private readonly _embeddingsService: AIEmbeddingsService =
     new AIEmbeddingsService();
+  
+  private readonly _moderationService: AIModerationService = new AIModerationService();
 
   private readonly CURRENT_WAITER_BLOCK: boolean;
   constructor() {
@@ -75,25 +78,28 @@ export class AIChatService {
       await this._sessionDAO.getByConversationUuid(conversationUuid);
     if (!actualSession) {
       console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
-      return {
+      return await this.generateResponseObject({
         success: false,
-        data: 'null',
+        response: 'null',
         score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION,
-      };
+        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
+      })
     }
     if (
       actualSession.currentWaiter !== currentWaiter &&
       this.CURRENT_WAITER_BLOCK
     ) {
       console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
-      return {
+      const response = await this.generateResponseObject({
         success: false,
-        data: 'null',
+        response: 'null',
         score: 0,
-        currentWaiterError: true,
-        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION,
-      };
+        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
+      })
+      Object.assign(response, {
+        currentWaiterError: true
+      })
+      return response
     }
     const conversation =
       await this._conversationDAO.getByUuid(conversationUuid);
@@ -102,12 +108,12 @@ export class AIChatService {
       !conversation.company?.aiAgentName ||
       !conversation.company?.name
     ) {
-      return {
+      return await this.generateResponseObject({
         success: false,
-        data: 'null',
+        response: 'null',
         score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
-      };
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+      })
     }
     if (
       !actualSession.categoryUuid ||
@@ -139,6 +145,16 @@ export class AIChatService {
     const messagesOrdered = await this.getLastCustomerOrderedMessages(
       conversation.conversationUuid
     );
+    const isViolated = await this._moderationService.isViolatePolicy(messagesOrdered)
+    if(isViolated) {
+      console.info('Moderation indicates message of the user violation')
+      return {
+        success: false,
+        data: 'Moderation indicates message of the user violation',
+        score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
+      };
+    }
     if (!session.isWelcomed && conversation.closedType === ClosedType.SYSTEM) {
       // Conversacion revivida
       
@@ -199,19 +215,21 @@ export class AIChatService {
           session,
         }
       );
-
+      const response = await this.generateResponseObject({
+        success: true,
+        response: iaWelcomeResponse.response as string,
+        score: 10,
+        type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION
+      })
+      Object.assign(response, {
+        currentWaiterError: false,
+      })
       void this._messageOutService.processIncomingMessage(
         {
           ...conversation,
           currentWaiter: session.currentWaiter,
         },
-        {
-          success: true,
-          data: iaWelcomeResponse.response,
-          currentWaiterError: false,
-          score: 10,
-          type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION,
-        }
+        response
       );
     }
     if (!session.isWelcomed && conversation.closedType !== ClosedType.SYSTEM) {
@@ -230,12 +248,12 @@ export class AIChatService {
           messagesOrdered
         );
         if (!isWelcomeMessage) {
-          return {
+          return await this.generateResponseObject({
             success: false,
-            data: 'No category found',
+            response: 'No category found',
             score: 0,
-            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
-          };
+            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+          })
         }
         const iaWelcomeResponse = await exectWithRetry<IContextResponses>(
           this._aiContextService.getWelcomeMessage.bind(this._aiContextService),
@@ -245,12 +263,12 @@ export class AIChatService {
             session,
           }
         );
-        return {
+        return await this.generateResponseObject({
           success: true,
-          data: iaWelcomeResponse.response,
+          response: iaWelcomeResponse.response as string,
           score: 10,
-          type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION,
-        };
+          type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION
+        })
       }
       const lastMessage: IMessage =
         await this._messageOutService.getLastCustomerMessage(
@@ -275,18 +293,21 @@ export class AIChatService {
           session,
         }
       );
+      const response = await this.generateResponseObject({
+        success: true,
+        response: iaWelcomeResponse.response as string,
+        score: 10,
+        type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION
+      })
+      Object.assign(response, {
+        currentWaiterError: false,
+      })
       void this._messageOutService.processIncomingMessage(
         {
           ...conversation,
           currentWaiter: session.currentWaiter,
         },
-        {
-          success: true,
-          data: iaWelcomeResponse.response,
-          currentWaiterError: false,
-          score: 10,
-          type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION,
-        }
+        response
       );
     }
     if (!session.categoryUuid) {
@@ -314,19 +335,19 @@ export class AIChatService {
       );
       if (isGoodbye) {
         console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
-        return {
+        return await this.generateResponseObject({
           success: true,
-          data: isGoodbye,
+          response: isGoodbye as string,
           score: 10,
-          type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION,
-        };
+          type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
+        })
       }
-      return {
+      return await this.generateResponseObject({
         success: false,
-        data: 'Wrong category',
+        response: 'Wrong category',
         score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
-      };
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+      })
     }
 
     return await this.processResponseWithSession(session);
@@ -339,17 +360,27 @@ export class AIChatService {
       await this._conversationDAO.getByUuid(session.conversationUuid);
     const company = conversation?.company;
     if (!company || !conversation) {
-      return {
+      return await this.generateResponseObject({
         success: false,
-        data: 'No company or conversation found',
+        response: 'No company or conversation found',
         score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
-      };
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+      })
     }
     const lastMessage: IMessage =
       await this._messageOutService.getLastCustomerMessage(
         conversation.conversationUuid
       );
+    const isViolated = await this._moderationService.isViolatePolicy(lastMessage.content!)
+    if(isViolated) {
+      console.info('Moderation indicates message of the user violation')
+      return {
+        success: false,
+        data: 'Moderation indicates message of the user violation',
+        score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
+      };
+    }
     const userQuestionLanguage: any = await exectWithRetry<string | boolean>(
       this._aiCategoryService.determineLanguage.bind(this._aiCategoryService),
       {
@@ -364,12 +395,12 @@ export class AIChatService {
     );
     if (isGoodbye) {
       console.info('type', AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION);
-      return {
+      return await this.generateResponseObject({
         success: true,
-        data: isGoodbye,
+        response: isGoodbye as string,
         score: 10,
-        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION,
-      };
+        type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
+      })
     }
 
     const history = await this._historyRetriever.getString(session);
@@ -384,12 +415,12 @@ export class AIChatService {
     }
 
     if (!session.categoryUuid) {
-      return {
+      return await this.generateResponseObject({
         success: false,
-        data: 'No category selected',
+        response: 'No category selected',
         score: 0,
-        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
-      };
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+      })
     }
 
     let questions: any[] = [];
@@ -424,12 +455,12 @@ export class AIChatService {
       );
       if (!session.categoryUuid) {
         if (session.metaInformation.length === 0) {
-          return {
+          return await this.generateResponseObject({
             success: false,
-            data: 'null',
+            response: 'null',
             score: 0,
-            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
-          };
+            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+          })
         }
       } else {
         const contextsPaginator = await this._contextDAO.getQAByCategoryUuid(
@@ -454,12 +485,12 @@ export class AIChatService {
           !selectedQuestions ||
           (Array.isArray(selectedQuestions) && selectedQuestions.length === 0)
         ) {
-          return {
+          return await this.generateResponseObject({
             success: false,
-            data: 'null',
+            response: 'null',
             score: 0,
-            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
-          };
+            type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+          })
         }
       }
     }
@@ -475,19 +506,19 @@ export class AIChatService {
     }
     if (typeof action === typeof AIactionType) {
       if (action === AIactionType.CLOSE_CONVERSATION) {
-        return {
+        return await this.generateResponseObject({
           success: false,
-          data: 'null',
+          response: 'null',
           score: 0,
-          type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION,
-        };
+          type: AI_MESSAGE_ACTION_TYPE.CLOSE_CONVERSATION
+        })
       } else if (action === AIactionType.DECOUPLE) {
-        return {
+        return await this.generateResponseObject({
           success: false,
-          data: 'null',
+          response: 'null',
           score: 0,
-          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
-        };
+          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+        })
       } else if (action === AIactionType.FLOWS) {
         // TODO: First we need to finish flows integration.
       }
@@ -524,14 +555,14 @@ export class AIChatService {
       if (action === AIactionType.FILE) {
         let fileContextAsociated = this.getFilesPropsFromContext(contextData);
         console.info('type', AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION);
-        if (fileContextAsociated != null) {
-          return await this.generateResponseObject(
-            true,
-            answer.response,
-            10,
-            AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION,
-            fileContextAsociated
-          );
+        if (fileContextAsociated !== null) {
+          return await this.generateResponseObject({
+            success: true,
+            response: answer.response as string,
+            score: 10,
+            type: AI_MESSAGE_ACTION_TYPE.CONTINUE_CONVERSATION,
+            file: fileContextAsociated
+          });
         }
       }
       return {
@@ -567,28 +598,38 @@ export class AIChatService {
   }
 
   // @ts-ignore
-  private async generateResponseObject(
-    success: boolean,
-    response: any,
-    score: number,
-    type: AI_MESSAGE_ACTION_TYPE,
-    file?: IAIFileContextProps
-  ): Promise<IGeneratedResponse> {
+  private async generateResponseObject(data: {
+      success: boolean,
+      response: string,
+      score: number,
+      type: AI_MESSAGE_ACTION_TYPE,
+      file?: IAIFileContextProps
+    }): Promise<IGeneratedResponse> {
     // if file exist and isActionFile i need to return the props too
-    if (file?.isActionFile && file.mimeType !== MessageTypes.TEXT) {
+    const isViolated = await this._moderationService.isViolatePolicy(data.response)
+    if(isViolated) {
+      console.info('Response from ai moderation indicates violation')
       return {
-        success,
-        data: response,
-        score,
-        type,
-        file,
+        success: false,
+        data: 'Response from ai moderation indicates violation',
+        score: 0,
+        type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION,
+      };
+    }
+    if (data.file?.isActionFile && data.file.mimeType !== MessageTypes.TEXT) {
+      return {
+        success: data.success,
+        data: data.response,
+        score: data.score,
+        type: data.type,
+        file: data.file,
       };
     }
     return {
-      success,
-      data: response,
-      score,
-      type,
+      success: data.success,
+      data: data.response,
+      score: data.score,
+      type: data.type,
     };
   }
 

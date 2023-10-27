@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.5.3] - 2023-10-27
+
+### Added
+
+- New AIModerationService implementation.
+- The moderation service has been added for both input and LLM responses
+
+### Changed
+
+- Now, AI responses are channeled through a single output point, facilitating the implementation of moderation logic across all information outputs.
+
 ## [0.5.2] - 2023-10-25
 
 ### Added

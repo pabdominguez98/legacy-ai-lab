@@ -3,14 +3,14 @@ import { OpenAI, type ClientOptions } from 'openai';
 export class AIConfigService {
   protected OPENAI_API_KEY: string | undefined;
   protected OPEN_API_MODEL: string | undefined;
-  protected OPEN_API_MODEL_PROMPT_ANALAYZE: string | undefined;
+  protected OPENAI_MODERATION_MODEL: string | undefined;
   protected _openai: OpenAI;
 
   constructor() {
     this.OPENAI_API_KEY = process.env.OPENAI_API_KEY;
     this.OPEN_API_MODEL = process.env.OPEN_API_MODEL;
-    this.OPEN_API_MODEL_PROMPT_ANALAYZE =
-      process.env.OPEN_API_MODEL_PROMPT_ANALAYZE;
+    this.OPENAI_MODERATION_MODEL =
+      process.env.OPENAI_MODERATION_MODEL ?? 'text-moderation-latest';
 
     const options: ClientOptions = {
       apiKey: this.OPENAI_API_KEY,
