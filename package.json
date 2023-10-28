@@ -1,13 +1,13 @@
 {
   "name": "dupin-ai-delta",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "description": "Dupin AI Reloaded",
   "main": "dist/server.js",
   "scripts": {
     "lint": "eslint  src/**/*.{js,jsx,ts,tsx,json}",
     "lint:fix": "eslint  --no-error-on-unmatched-pattern --fix '*.{js,ts,json}'",
     "format": "prettier --write .",
-    "test": "jest --no-cache --runInBand --detectOpenHandles --passWithNoTests",
+    "test": "jest --no-cache --runInBand --detectOpenHandles --passWithNoTests --silent true",
     "tsc": "tsc",
     "clean": "rimraf dist/*",
     "build": "npm run clean && npm run lint:fix && npm run format && npx tsc",

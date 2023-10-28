@@ -27,9 +27,12 @@ export function parseAIResponseThinking(response: string): {
   }
 }
 
-export function parseAIResponseQuestions(response: string) {
+export function parseAIResponseQuestions(response: string): {
+  reasoning: string | null,
+  questions: string[] | false
+} {
   try {
-    const reasoningMatch = response.match(/Reasoning:(.*?)Questions array:/s);
+    const reasoningMatch = response.match(/Reasoning:(.*?)Response:/s);
     let questionsMatch = response.match(/Response:(.*)/s);
     const reasoning = reasoningMatch ? reasoningMatch[1].trim() : '';
     let questions = questionsMatch ? JSON.parse(questionsMatch[1]) : [];
@@ -40,17 +43,7 @@ export function parseAIResponseQuestions(response: string) {
 
     return { reasoning, questions };
   } catch (error) {
-    console.log(error);
+    console.error('Error parsing JSON question response. No questions selected.');
     return { reasoning: null, questions: false };
   }
 }
-
-// function deleteSpetialCharacters(array: string) {
-//   // Expresión regular para buscar caracteres especiales, incluyendo '\t'
-//   const caracteresEspeciales = /[\t\n\r]/g;
-
-//   // Recorre el array y elimina los caracteres especiales de cada elemento
-//   const resultado = array.replace(caracteresEspeciales, '');
-
-//   return resultado;
-// }

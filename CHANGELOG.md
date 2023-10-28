@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
+## [0.5.5] - 2023-10-27
+
+### Changed
+
+- When `parseAIResponseQuestions` is called, now the json parse error is handled properly.
+
+### Added
+- Test to `parseAIResponseQuestions` functionality.
+
 ## [0.5.4] - 2023-10-27
 
 ### Fixed
