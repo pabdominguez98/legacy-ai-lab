@@ -9,6 +9,8 @@ import { errorMiddleware } from './middlewares/error.middleware';
 import logger from 'morgan';
 import { IndexRouter } from './routes';
 import { RabbitMQService } from './services/rabbitmq/rabbitmq.service';
+import eventBus from './routes/bus/bus.service';
+import { RABBIT_INIT_CONNECTION_EVENT } from './common/config/events.constants';
 dotenv.config();
 const rabbitMQService = new RabbitMQService();
 
@@ -28,7 +30,8 @@ app.use('/api', new IndexRouter().router);
 
 app.use(errorMiddleware);
 
-rabbitMQService
+eventBus.on(RABBIT_INIT_CONNECTION_EVENT, () => {
+  rabbitMQService
   .init()
   .then(() => {
     console.info('RabbitMq Connected');
@@ -36,5 +39,7 @@ rabbitMQService
   .catch((error) => {
     console.error('An error occurred initializing RabbitMQ: ', error);
   });
+})
 
+eventBus.emit(RABBIT_INIT_CONNECTION_EVENT)
 export default app;

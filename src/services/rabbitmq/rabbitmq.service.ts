@@ -4,6 +4,8 @@ import amqp from 'amqplib';
 import { AiMarketplacetService } from '../marketplace/marketplace.service';
 import { MessagesService } from '../messages/messages.service';
 import { IMarketplaceQuestionWithActionResponse } from '../openai/usecases/meli/ai.meli.service';
+import eventBus from '../../routes/bus/bus.service';
+import { RABBIT_INIT_CONNECTION_EVENT } from '../../common/config/events.constants';
 
 export class RabbitMQService {
   public channel!: amqp.Channel;
@@ -17,18 +19,18 @@ export class RabbitMQService {
 
   private readonly dataportQueueIn: string =
     process.env.RABBITMQ_QUEUE_DATAPORT_IN ?? 'default';
+  private readonly heartbeatInterval = Number(process.env.RABBITMQ_HEARTBEAT_INTERVAL) ?? 30 
 
   private readonly url: string = this.generateRabbitMQUrl();
   private readonly reconnectInterval: number =
     Number(process.env.RABBITMQ_RECONNECT_INTERVAL) || 5000;
-
   private readonly _messageService: MessagesService = new MessagesService();
   private readonly _aiDataportService: AiMarketplacetService =
-    new AiMarketplacetService();
-
+  new AiMarketplacetService();
+  
   private static instance: RabbitMQService | null = null;
   private _initPromise: Promise<void> | null = null;
-
+  
   constructor() {
     this.init().catch((error) => {
       console.error('Failed to initialize RabbitMQ service: ', error);
@@ -47,13 +49,21 @@ export class RabbitMQService {
     const port = process.env.RABBITMQ_PORT ?? '5672';
     const username = process.env.RABBITMQ_USERNAME ?? 'guest';
     const password = process.env.RABBITMQ_PASSWORD ?? 'guest';
-    return `amqp://${username}:${password}@${host}:${port}`;
+    return `amqp://${username}:${password}@${host}:${port}?heartbeat=${this.heartbeatInterval}`;
   }
 
   private async _initAsync(): Promise<void> {
     try {
       this.connection = await amqp.connect(this.url);
       this.channel = await this.connection.createChannel();
+      this.connection.on('close', (err) => {
+        if(err.code === 320) { // Connection closed: 320 (CONNECTION-FORCED) with message "CONNECTION_FORCED - broker forced connection closure with reason 'shutdown'"
+          console.error(`RabbitMQ shutdown. Retrying connection to the queues...`)
+          this._initPromise = null;
+            eventBus.emit(RABBIT_INIT_CONNECTION_EVENT);            
+        }
+        console.error({rabbitmqError: err.message})
+      })
       await this.channel.assertQueue(this.queueIn);
       await this.channel.assertQueue(this.dataportQueueIn);
       await this.consumeMessages(async (msg) => {
@@ -96,12 +106,14 @@ export class RabbitMQService {
           );
         }
       });
+      console.info("RabbitMQ connection re-established")
     } catch (error) {
       console.error(
         'Failed to connect to RabbitMQ. Retrying in 5 seconds. Error: ',
         error
       );
       setTimeout(async () => {
+        this._initPromise = null;
         await this.init();
       }, this.reconnectInterval);
     }

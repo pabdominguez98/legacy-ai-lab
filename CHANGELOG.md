@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
 
+## [0.5.6] - 2023-10-27
+
+### Changed
+
+- New environment variable RABBITMQ_HEARTBEAT_INTERVAL default value: `30` (seconds)
+- Now reactor reacts when rabbitmq shutdown or error occurs and will be reinstantiate the channel and all queues.
+- New event bus. 
+
 ## [0.5.5] - 2023-10-27
 
 ### Changed

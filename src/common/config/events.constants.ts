@@ -1,0 +1,1 @@
+export const RABBIT_INIT_CONNECTION_EVENT = 'rabbit_init_connection'
