@@ -1,11 +1,14 @@
 import { type ChatCompletion } from 'openai/resources/chat';
-import { calculatePriceToken } from '../../common/utils/ai.utils';
+import { AIPriceService } from '../../common/utils/ai.utils';
 import { SessionDAO } from '../dao/session/session.dao';
 import { AIConfigService } from './ai.config.service';
 import { type IInputCompletionService } from './ai.interfaces';
 
 export class AiChatCompletion extends AIConfigService {
-  private readonly _sessionDAO: SessionDAO = new SessionDAO();
+
+  constructor(customApiKey: string | null) {
+    super(customApiKey)
+  }
 
   /**
    * Function responsible for interacting as an intermediary between the dupin reactor service and open ai.
@@ -30,19 +33,21 @@ export class AiChatCompletion extends AIConfigService {
 
     const completionTokens = response.usage?.completion_tokens;
     const promptTokens = response.usage?.prompt_tokens;
-
-    const { finalPrice } = calculatePriceToken(
+    const aiPriceService = new AIPriceService();
+    const { finalPrice } = aiPriceService.calculatePriceToken(
       promptTokens ?? 0,
       completionTokens ?? 0,
-      data.model
+      data.model,
+      this.isCustomKey
     );
+    const _sessionDAO = new SessionDAO();
     if (response.model.toLowerCase().includes('gpt-4')) {
-      await this._sessionDAO.update(data.session.sessionUuid, {
+      await _sessionDAO.update(data.session.sessionUuid, {
         gpt4: data.session.gpt4 + (response?.usage?.total_tokens ?? 0),
         totalPrice: data.session?.totalPrice! + finalPrice,
       });
     } else {
-      await this._sessionDAO.update(data.session.sessionUuid, {
+      await _sessionDAO.update(data.session.sessionUuid, {
         gpt3: data.session.gpt3 + (response?.usage?.total_tokens ?? 0),
         totalPrice: data.session?.totalPrice! + finalPrice,
       });

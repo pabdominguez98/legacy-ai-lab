@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/)
 and this project adheres to [Semantic Versioning](http://semver.org/).
 
+## [0.6.0] - 2023-11-02
+
+### Added
+
+* Add new custom api key feature.
+* Add new envs `AI_DEFAULT_REQUEST_COST` and `AI_EMBEDDING_DEFAULT_REQUEST_COST` as fee cost for default requests when a company use their custom apikey from openai.
+* Add new price system to match with the new custom api key feature.
+
 ## [0.5.7] - 2023-10-31
 
 ### Refactor

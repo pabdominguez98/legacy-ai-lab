@@ -7,14 +7,16 @@ import {
 import { parseAIResponseThinking } from '../prompts/parsers';
 import { PromptService } from '../prompts/prompts.services';
 import { AiChatCompletion } from './ai.chat.completion.service';
-import { AIConfigService } from './ai.config.service';
 import { type IContextResponses } from './ai.interfaces';
 
-export class AIContextService extends AIConfigService {
+export class AIContextService {
   private readonly _langContent: PromptService = new PromptService();
-  private readonly _openAiChatCompletion: AiChatCompletion =
-    new AiChatCompletion();
+  private readonly _openAiChatCompletion: AiChatCompletion;
 
+
+  constructor(customApiKey: string | null) {
+    this._openAiChatCompletion = new AiChatCompletion(customApiKey);
+  }
   public async getAwaitDerivationResponse(
     data: any
   ): Promise<IContextResponses> {

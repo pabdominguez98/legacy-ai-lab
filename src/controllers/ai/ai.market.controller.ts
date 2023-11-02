@@ -4,11 +4,8 @@ import { type IInputValidator } from '../../common/types';
 import { inputValidator } from '../../common/validators/input.validator';
 import { MarketplaceInputDto } from '../../dto/input/marketplace.input.dto';
 import { AIMeliService } from '../../services/openai/usecases/meli/ai.meli.service';
-
+import { decryptOpenAiCustomKeyFromCompany } from '../../services/crypto/utils';
 export class AIMarketController {
-  private readonly _companyDAO: CompanyDAO = new CompanyDAO();
-  private readonly _meliService: AIMeliService = new AIMeliService();
-
   public async generateMarketplaceResponse(
     req: Request,
     res: Response,
@@ -22,7 +19,8 @@ export class AIMarketController {
         next(new Error(validation.message));
         return;
       }
-      const company: ICompany | null = await this._companyDAO.getByUuid(
+      const _companyDAO = new CompanyDAO();
+      const company: ICompany | null = await _companyDAO.getByUuid(
         inputDto.companyUuid
       );
       if (!company) {
@@ -30,8 +28,9 @@ export class AIMarketController {
         next(new Error('Company not found'));
         return;
       }
-
-      const response = await this._meliService.processQuestion(inputDto);
+      let customApiKey = decryptOpenAiCustomKeyFromCompany(company);
+      const _meliService: AIMeliService = new AIMeliService(customApiKey);
+      const response = await _meliService.processQuestion(inputDto);
       res.status(200).json(response);
     } catch (err: any) {
       next(err);

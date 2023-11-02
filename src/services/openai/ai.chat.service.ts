@@ -1,6 +1,7 @@
 import {
   AI_MESSAGE_ACTION_TYPE,
   ClosedType,
+  ICompany,
   type IConversation,
 } from '@dupin/dupin-knex';
 import {
@@ -31,34 +32,48 @@ import {
 } from './ai.interfaces';
 import { HistoryRetriever } from './usecases/historyRetirever.usecase';
 import _ from 'lodash';
-import { calculatePriceToken } from '../../common/utils/ai.utils';
+import { AIPriceService } from '../../common/utils/ai.utils';
 import { AIModerationService } from './ai.moderation.service';
+import { decryptOpenAiCustomKeyFromCompany } from '../crypto/utils';
 
 export class AIChatService {
   // private readonly _langContent: PromptService = new PromptService();
-  private readonly _sessionDAO: SessionDAO = new SessionDAO();
-  private readonly _messageDAO: MessageDAO = new MessageDAO();
-  private readonly _historyRetriever: HistoryRetriever = new HistoryRetriever(
-    this._messageDAO
-  );
-  private readonly _contextDAO: ContextDAO = new ContextDAO();
-  private readonly _categoryDAO: CategoryDAO = new CategoryDAO();
-  private readonly _messageOutService: MessagesOutService =
-    new MessagesOutService();
-
-  private readonly _aiContextService: AIContextService = new AIContextService();
-  private readonly _aiCategoryService: AICategoryService =
-    new AICategoryService();
-
-  private readonly _conversationDAO: ConversationDAO = new ConversationDAO();
-
-  private readonly _embeddingsService: AIEmbeddingsService =
-    new AIEmbeddingsService();
-  
-  private readonly _moderationService: AIModerationService = new AIModerationService();
-
+  private readonly _sessionDAO: SessionDAO;
+  private readonly _messageDAO: MessageDAO;
+  private readonly _historyRetriever: HistoryRetriever;
+  private readonly _contextDAO: ContextDAO;
+  private readonly _categoryDAO: CategoryDAO;
+  private readonly _messageOutService: MessagesOutService;
+  private readonly _conversationDAO: ConversationDAO;
+  private readonly _aiContextService: AIContextService;
+  private readonly _aiCategoryService: AICategoryService;
+  private readonly _embeddingsService: AIEmbeddingsService;
+  private readonly _moderationService: AIModerationService;
+  private readonly _aiPriceService: AIPriceService;
   private readonly CURRENT_WAITER_BLOCK: boolean;
-  constructor() {
+  private readonly customApiKey: string | null = null;
+
+  constructor(company?: ICompany) {
+    // Daos
+    this._sessionDAO = new SessionDAO();
+    this._messageDAO = new MessageDAO();
+    this._historyRetriever = new HistoryRetriever(this._messageDAO);
+    this._contextDAO = new ContextDAO();
+    this._categoryDAO = new CategoryDAO();
+    this._conversationDAO = new ConversationDAO();
+
+    // Services
+    this._messageOutService = new MessagesOutService();
+
+    // AI Services
+    this.customApiKey = decryptOpenAiCustomKeyFromCompany(company);
+    // CustomApiKey is a required param but can be string or null, in case of null it use the default dupin apikey.
+    this._aiContextService = new AIContextService(this.customApiKey); 
+    this._aiCategoryService = new AICategoryService(this.customApiKey);
+    this._embeddingsService = new AIEmbeddingsService(this.customApiKey);
+    this._moderationService = new AIModerationService(this.customApiKey);
+    this._aiPriceService = new AIPriceService();
+
     this.CURRENT_WAITER_BLOCK = process.env.CURRENT_WAITER_BLOCK !== 'false';
   }
 
@@ -743,10 +758,11 @@ export class AIChatService {
       } = await this._embeddingsService.selectCategory(categoriesSelected, message)
       tokens += t;
       // i need to update the token usage and session pricing
-      const { finalPrice } = calculatePriceToken(
-        tokens, 
-        0, 
-        process.env.OPENAI_EMBEDDINGS_MODEL ?? "text-embedding-ada-002"
+      const { finalPrice } = this._aiPriceService.calculatePriceToken(
+        tokens,
+        0,
+        process.env.OPENAI_EMBEDDINGS_MODEL ?? "text-embedding-ada-002",
+        Boolean(this.customApiKey)
       )
       newSession = await this._sessionDAO.update(session.sessionUuid, {
         totalEmbeddingTokens: session.totalEmbeddingTokens + tokens,
@@ -755,10 +771,11 @@ export class AIChatService {
       })
       return newSession ?? session
     }
-    const { finalPrice } = calculatePriceToken(
+    const { finalPrice } = this._aiPriceService.calculatePriceToken(
       tokens, 
       0, 
-      process.env.OPENAI_EMBEDDINGS_MODEL ?? "text-embedding-ada-002"
+      process.env.OPENAI_EMBEDDINGS_MODEL ?? "text-embedding-ada-002",
+      Boolean(this.customApiKey)
     )
     const toUpdate = {
       totalEmbeddingTokens: session.totalEmbeddingTokens + tokens,

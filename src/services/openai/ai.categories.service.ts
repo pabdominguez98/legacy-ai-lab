@@ -6,17 +6,19 @@ import {
 import { parseAIResponseQuestions } from '../prompts/parsers';
 import { PromptService } from '../prompts/prompts.services';
 import { AiChatCompletion } from './ai.chat.completion.service';
-import { AIConfigService } from './ai.config.service';
 import {
   type IContextResponses,
   type IRequestDataSetQuestion,
   type SelectedQuestions,
 } from './ai.interfaces';
 
-export class AICategoryService extends AIConfigService {
+export class AICategoryService {
   private readonly _langContent: PromptService = new PromptService();
-  private readonly _openAiChatCompletion: AiChatCompletion =
-    new AiChatCompletion();
+  private readonly _openAiChatCompletion: AiChatCompletion;
+
+  constructor(customApiKey: string | null) {
+    this._openAiChatCompletion = new AiChatCompletion(customApiKey)
+  }
 
   public async getDataSetQuestions(
     data: IRequestDataSetQuestion
