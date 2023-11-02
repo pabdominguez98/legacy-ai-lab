@@ -20,11 +20,15 @@ export class AiChatCompletion extends AIConfigService {
   public async openAiChatCompletion(
     data: IInputCompletionService
   ): Promise<ChatCompletion> {
-    console.info('----- Usando el modelo: ', data.model, ' -----');
+    let model = data.model ?? process.env.OPEN_API_MODEL
+    if(!data.model) {
+      data.model = model
+    }
+    console.info('----- Usando el modelo: ', model, ' -----');
     const stopSequences = data.stopSequences ? data.stopSequences : [];
     const response: ChatCompletion = await this._openai.chat.completions.create(
       {
-        model: data.model,
+        model: model,
         messages: data.messagesToSend,
         temperature: 0,
         stop: [...stopSequences, '<ASSIGN_ANOTHER_AGENT>'],
