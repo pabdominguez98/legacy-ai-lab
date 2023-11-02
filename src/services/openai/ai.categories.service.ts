@@ -30,7 +30,6 @@ export class AICategoryService {
       .getCategoryPrompts(session.language)
       .getDatasetQuestions.replace(/{{questions}}/g, questions)
       .replace(/{{userQuestion}}/g, contextCuestion.toString());
-    console.log({ prompt });
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
@@ -52,7 +51,7 @@ export class AICategoryService {
     try {
       const { questions, reasoning } =
         parseAIResponseQuestions(responseProcessed);
-      console.log({ questions, reasoning });
+      console.info({ questions, reasoning });
       if (!questions) {
         return false;
       }
@@ -133,18 +132,19 @@ export class AICategoryService {
   }
 
   public async determinateGoodbye(data: {
-    message: string;
+    history: string;
     session: IAISession;
     language: string;
   }): Promise<string | boolean> {
-    const { message, session, language } = data;
+    const { history, session, language } = data;
+    const prompt = this._langContent
+    .getCategoryPrompts(session.language)
+    .determinateGoodbye.replace(/{{history}}/g, history)
+    .replace(/{{language}}/g, language)
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
-        content: this._langContent
-          .getCategoryPrompts(session.language)
-          .determinateGoodbye.replace(/{{text}}/g, message)
-          .replace(/{{language}}/g, language),
+        content: prompt
       },
     ];
     const response: ChatCompletion =

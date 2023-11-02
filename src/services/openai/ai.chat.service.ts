@@ -332,6 +332,7 @@ export class AIChatService {
         messagesOrdered
       );
     }
+    const history = await this._historyRetriever.stringFormat(session, 3, 50);
     if (!session.categoryUuid) {
       const lastMessage = await this._messageOutService.getLastCustomerMessage(
         conversation.conversationUuid
@@ -344,7 +345,7 @@ export class AIChatService {
         }
       );
       const isGoodbye = await this.determinateGoodbye(
-        lastMessage.content as string,
+        history,
         userQuestionLanguage || session.language,
         session
       );
@@ -403,8 +404,9 @@ export class AIChatService {
         session,
       }
     );
+    const lastMessages = await this._historyRetriever.stringFormat(session, 3, 50);
     const isGoodbye = await this.determinateGoodbye(
-      lastMessage.content as string,
+      lastMessages,
       userQuestionLanguage || session.language,
       session
     );
@@ -418,7 +420,6 @@ export class AIChatService {
       })
     }
 
-    const history = await this._historyRetriever.getString(session);
     let selectedQuestions: SelectedQuestions | any;
 
     if (!session.categoryUuid) {
@@ -551,7 +552,7 @@ export class AIChatService {
         return `Question:${context.question}. Answer: ${context.answer}`;
       })
       .join('\n');
-
+    const history = await this._historyRetriever.getChatCompletionMessages(session);
     const answer = await exectWithRetry<IContextResponses>(
       this._aiContextService.getResponseWoCat.bind(this._aiContextService),
       {
@@ -665,14 +666,14 @@ export class AIChatService {
   }
 
   private async determinateGoodbye(
-    message: string,
+    history: string,
     language: string,
     session: IAISession
   ): Promise<string | boolean> {
     const isGoodbye = await exectWithRetry<string | boolean>(
       this._aiCategoryService.determinateGoodbye.bind(this._aiCategoryService),
       {
-        message,
+        history,
         language,
         session,
       }
