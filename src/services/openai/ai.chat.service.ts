@@ -130,6 +130,18 @@ export class AIChatService {
         type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
       })
     }
+    const response = await this._messageDAO.getLastCustomerConversationMessages(conversation.conversationUuid, 0, 1);
+    if(!_.isEmpty(response.data)) {
+      const message: any = response.data[0];
+      if(message.mimeType !== MessageTypes.TEXT) {
+        return await this.generateResponseObject({
+          success: false,
+          response: `Message of type ${message.mimeType} not supported into AI yet.`,
+          score: 0,
+          type: AI_MESSAGE_ACTION_TYPE.DECOUPLE_CONVERSATION
+        })
+      }
+    }
     if (
       !actualSession.categoryUuid ||
       (!actualSession.isWelcomed &&
