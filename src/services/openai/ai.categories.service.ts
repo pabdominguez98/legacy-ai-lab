@@ -6,17 +6,19 @@ import {
 import { parseAIResponseQuestions } from '../prompts/parsers';
 import { PromptService } from '../prompts/prompts.services';
 import { AiChatCompletion } from './ai.chat.completion.service';
-import { AIConfigService } from './ai.config.service';
 import {
   type IContextResponses,
   type IRequestDataSetQuestion,
   type SelectedQuestions,
 } from './ai.interfaces';
 
-export class AICategoryService extends AIConfigService {
+export class AICategoryService {
   private readonly _langContent: PromptService = new PromptService();
-  private readonly _openAiChatCompletion: AiChatCompletion =
-    new AiChatCompletion();
+  private readonly _openAiChatCompletion: AiChatCompletion;
+
+  constructor(customApiKey: string | null) {
+    this._openAiChatCompletion = new AiChatCompletion(customApiKey)
+  }
 
   public async getDataSetQuestions(
     data: IRequestDataSetQuestion
@@ -28,7 +30,6 @@ export class AICategoryService extends AIConfigService {
       .getCategoryPrompts(session.language)
       .getDatasetQuestions.replace(/{{questions}}/g, questions)
       .replace(/{{userQuestion}}/g, contextCuestion.toString());
-    console.log({ prompt });
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
@@ -50,7 +51,7 @@ export class AICategoryService extends AIConfigService {
     try {
       const { questions, reasoning } =
         parseAIResponseQuestions(responseProcessed);
-      console.log({ questions, reasoning });
+      console.info({ questions, reasoning });
       if (!questions) {
         return false;
       }
@@ -131,18 +132,19 @@ export class AICategoryService extends AIConfigService {
   }
 
   public async determinateGoodbye(data: {
-    message: string;
+    history: string;
     session: IAISession;
     language: string;
   }): Promise<string | boolean> {
-    const { message, session, language } = data;
+    const { history, session, language } = data;
+    const prompt = this._langContent
+    .getCategoryPrompts(session.language)
+    .determinateGoodbye.replace(/{{history}}/g, history)
+    .replace(/{{language}}/g, language)
     const messagesToSend: ChatCompletionMessage[] = [
       {
         role: 'user',
-        content: this._langContent
-          .getCategoryPrompts(session.language)
-          .determinateGoodbye.replace(/{{text}}/g, message)
-          .replace(/{{language}}/g, language),
+        content: prompt
       },
     ];
     const response: ChatCompletion =

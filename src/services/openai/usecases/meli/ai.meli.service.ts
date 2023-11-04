@@ -12,7 +12,7 @@ import {
 } from '@dupin/mongoose';
 import _ from 'lodash';
 import { IDataPaginator } from '../../../../common/types';
-import { calculatePriceToken } from '../../../../common/utils/ai.utils';
+import { AIPriceService } from '../../../../common/utils/ai.utils';
 import { exectWithRetry } from '../../../../common/utils/retries.backoff';
 import { MarketplaceItemDAO } from '../../../dao/item/item.dao';
 import { MarketplaceContextDAO } from '../../../dao/marketplaceContext/marketplaceContext.dao';
@@ -44,13 +44,15 @@ export class AIMeliService extends AIConfigService {
   private readonly marketplaceContextDao: MarketplaceContextDAO;
   private readonly embeddingsService: AIEmbeddingsService;
   private readonly openAiModel: string;
+  private readonly aiPriceService: AIPriceService;
 
-  constructor() {
-    super();
+  constructor(customApiKey: string | null) {
+    super(customApiKey);
     this.companyDao = new CompanyDAO();
     this.marketplaceItemDao = new MarketplaceItemDAO();
     this.marketplaceContextDao = new MarketplaceContextDAO();
-    this.embeddingsService = new AIEmbeddingsService();
+    this.embeddingsService = new AIEmbeddingsService(customApiKey);
+    this.aiPriceService = new AIPriceService();
     this.openAiModel = process.env.MARKETPLACE_AI_DEFAULT_MODEL ?? "gpt-3.5-turbo-instruct"
   }
 
@@ -127,10 +129,11 @@ export class AIMeliService extends AIConfigService {
       action,
       reasoning,
     } = parsed;
-    const { finalPrice, totalTokens } = calculatePriceToken(
+    const { finalPrice, totalTokens } = this.aiPriceService.calculatePriceToken(
       response.usage?.prompt_tokens! || 0,
       response.usage?.completion_tokens! || 0,
-      this.openAiModel
+      this.openAiModel,
+      this.isCustomKey
     );
     console.log({ reasoning, action, parsedResponse });
     if (_.isNil(parsedResponse) || _.isEmpty(parsedResponse)) {
@@ -204,7 +207,7 @@ export class AIMeliService extends AIConfigService {
         `Error retrieving pages from item contexts. Total contexts retrieved: ${contexts.length}`
       );
     }
-    const { finalPrice } = calculatePriceToken(tokens, 0, 'embeddings')
+    const { finalPrice } = this.aiPriceService.calculatePriceToken(tokens, 0, 'embeddings', this.isCustomKey)
     return [contexts.map(
       (context) => `Q: ${context.question!}. A: ${context.answer}.`
     ), finalPrice];

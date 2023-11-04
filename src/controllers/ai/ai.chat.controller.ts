@@ -13,8 +13,11 @@ import { AIChatService } from '../../services/openai/ai.chat.service';
 import { type IGeneratedResponse } from '../../services/openai/ai.interfaces';
 
 export class AIChatController {
-  private readonly _aiChatService: AIChatService = new AIChatService();
-  private readonly _companyDAO: CompanyDAO = new CompanyDAO();
+  private readonly _companyDAO: CompanyDAO;
+
+  constructor() {
+    this._companyDAO = new CompanyDAO();
+  }
 
   public async generateChatResponse(
     req: Request,
@@ -38,6 +41,7 @@ export class AIChatController {
         next(new Error('Company not found'));
         return;
       }
+      const _aiChatService: AIChatService = new AIChatService(companyData);
       const language: string | any = companyData.language;
       const sessionAiModel: string | any = companyData.sessionAiModel;
       console.info('The company language is: ', language);
@@ -65,7 +69,7 @@ export class AIChatController {
         await sessionLookUp.save();
       }
       const generateResponse: IGeneratedResponse =
-        await this._aiChatService.generateResponse(
+        await _aiChatService.generateResponse(
           inputDTO.conversationUuid,
           inputDTO.companyUuid,
           'currentWaiter'

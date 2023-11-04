@@ -11,8 +11,6 @@ import { type IGeneratedResponse } from '../openai/ai.interfaces';
 import { type IConversationExtended } from './messages.interfaces';
 
 export class MessagesService {
-  private readonly _aiChatService: AIChatService = new AIChatService();
-
   public async processIncomingMessage(
     conversation: IConversationExtended,
     fncallb: any
@@ -22,8 +20,9 @@ export class MessagesService {
       if (!conversation.company?.companyUuid) {
         return;
       }
+      const _aiChatService: AIChatService = new AIChatService(conversation.company);
       const response: IGeneratedResponse =
-        await this._aiChatService.generateResponse(
+        await _aiChatService.generateResponse(
           conversation.conversationUuid,
           conversation.company?.companyUuid,
           currentWaiter

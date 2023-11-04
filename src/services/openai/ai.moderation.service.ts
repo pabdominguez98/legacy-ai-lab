@@ -2,6 +2,10 @@ import { AIConfigService } from './ai.config.service';
 
 export class AIModerationService extends AIConfigService {
 
+  constructor(customApiKey: string | null) {
+    super(customApiKey);
+  }
+  
   public async isViolatePolicy(message: string): Promise<boolean> {
     return await this.getModeration(message);
   }

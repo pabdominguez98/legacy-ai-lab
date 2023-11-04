@@ -1,28 +1,22 @@
 import { IAICategory, IMarketplaceContext } from '@dupin/mongoose';
 import similarity from 'compute-cosine-similarity';
-import { OpenAI, type ClientOptions } from 'openai';
 import { CategoryDAO } from '../dao/category/category.dao';
 import { MarketplaceContextDAO } from '../dao/marketplaceContext/marketplaceContext.dao';
 import _ from 'lodash';
-
-const apiKey = process.env.OPENAI_API_KEY as string;
-const model = process.env.OPENAI_EMBEDDINGS_MODEL ?? 'text-embedding-ada-002';
+import { AIConfigService } from './ai.config.service';
 
 type SimilarityData<T> = T & {
   similarity: number;
 };
 
-export class AIEmbeddingsService {
-  private readonly openai: OpenAI;
-  private readonly configuration: ClientOptions;
+export class AIEmbeddingsService extends AIConfigService {
   private readonly _categoryDao: CategoryDAO;
   private readonly _marketplaceContextDAO: MarketplaceContextDAO;
+  private readonly model = process.env.OPENAI_EMBEDDINGS_MODEL ?? 'text-embedding-ada-002';
 
-  constructor() {
-    this.configuration = {
-      apiKey,
-    };
-    this.openai = new OpenAI(this.configuration);
+  constructor(customApiKey: string | null) {
+    super(customApiKey);
+    // Daos
     this._categoryDao = new CategoryDAO();
     this._marketplaceContextDAO = new MarketplaceContextDAO();
   }
@@ -30,9 +24,9 @@ export class AIEmbeddingsService {
   public generateEmbedding = async (
     text: string
   ): Promise<[number[], number]> => {
-    const response = await this.openai.embeddings.create({
+    const response = await this._openai.embeddings.create({
       input: text,
-      model,
+      model: this.model,
     });
     const promptTokens = response.usage.prompt_tokens;
     return [response.data[0].embedding, promptTokens];

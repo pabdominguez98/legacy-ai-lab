@@ -112,10 +112,10 @@ export class RabbitMQService {
         }
       });
       console.info('RabbitMQ connection re-established');
-    } catch (error) {
+    } catch (error: any) {
       console.error(
         'Failed to connect to RabbitMQ. Retrying in 5 seconds. Error: ',
-        error
+        error.message
       );
       setTimeout(async () => {
         this._initPromise = null;
